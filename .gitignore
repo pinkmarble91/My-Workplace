@@ -1,0 +1,6 @@
+# 백업·비밀 파일은 저장소에 올리지 않음
+my-workspace-*.json
+*.local.js
+.env*
+node_modules/
+.DS_Store

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#F5F6F9" />
+  <title>MY WORKSPACE</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <script>
+    // 화면 깜빡임 방지: 저장된 테마를 가장 먼저 적용
+    (function () {
+      try {
+        var t = localStorage.getItem('mw-theme') || 'system';
+        var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- ============ 0. 로딩 ============ -->
+  <div id="boot" class="boot"><div class="spinner"></div></div>
+
+  <!-- ============ 1. 최초 연결 설정 (config.js 가 비어 있을 때) ============ -->
+  <section id="setup-screen" class="auth-wrap" hidden>
+    <div class="auth-card">
+      <div class="brand brand-lg"><span class="brand-mark"><i data-lucide="layout-grid"></i></span><span>MY WORKSPACE</span></div>
+      <h2>Supabase 연결 설정</h2>
+      <p class="muted">js/config.js 가 비어 있습니다. Supabase 프로젝트 URL과 Publishable(anon) 키를 입력하면 이 브라우저에만 저장됩니다.</p>
+      <form id="setup-form" class="form">
+        <label class="field"><span>Project URL</span><input name="url" type="url" placeholder="https://xxxx.supabase.co" required /></label>
+        <label class="field"><span>Publishable / anon key</span><input name="key" type="text" placeholder="sb_publishable_… 또는 eyJ…" required autocomplete="off" /></label>
+        <p class="hint">⚠️ service_role / secret 키는 절대 입력하지 마세요.</p>
+        <p class="form-error" id="setup-error" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit">연결</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ 2. 로그인 ============ -->
+  <section id="login-screen" class="auth-wrap" hidden>
+    <div class="auth-card">
+      <div class="brand brand-lg"><span class="brand-mark"><i data-lucide="layout-grid"></i></span><span>MY WORKSPACE</span></div>
+      <p class="muted">등록된 계정으로 로그인하세요.</p>
+      <form id="login-form" class="form" autocomplete="on">
+        <label class="field"><span>이메일</span><input name="email" type="email" autocomplete="username" required /></label>
+        <label class="field"><span>비밀번호</span>
+          <div class="input-with-btn">
+            <input name="password" type="password" autocomplete="current-password" required minlength="6" />
+            <button type="button" class="icon-btn" id="toggle-pw" aria-label="비밀번호 보기"><i data-lucide="eye"></i></button>
+          </div>
+        </label>
+        <p class="form-error" id="login-error" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit" id="login-btn">로그인</button>
+      </form>
+      <button class="link-btn" id="forgot-btn" type="button">비밀번호를 잊으셨나요?</button>
+    </div>
+  </section>
+
+  <!-- ============ 2-1. 비밀번호 재설정 ============ -->
+  <section id="reset-screen" class="auth-wrap" hidden>
+    <div class="auth-card">
+      <div class="brand brand-lg"><span class="brand-mark"><i data-lucide="layout-grid"></i></span><span>MY WORKSPACE</span></div>
+      <h2>새 비밀번호 설정</h2>
+      <form id="reset-form" class="form">
+        <label class="field"><span>새 비밀번호 (8자 이상)</span><input name="password" type="password" minlength="8" autocomplete="new-password" required /></label>
+        <p class="form-error" id="reset-error" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit">변경</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ 3. 메인 대시보드 (로그인 후에만 표시) ============ -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#" aria-label="MY WORKSPACE 홈"><span class="brand-mark"><i data-lucide="layout-grid"></i></span><span>MY WORKSPACE</span></a>
+        <div class="topbar-actions">
+          <span class="demo-badge" id="demo-badge" hidden>DEMO</span>
+          <button class="icon-btn" id="theme-btn" title="다크모드 전환" aria-label="다크모드 전환"><i data-lucide="moon"></i></button>
+          <button class="icon-btn" id="settings-btn" title="환경설정" aria-label="환경설정"><i data-lucide="settings"></i></button>
+          <div class="menu-anchor">
+            <button class="avatar-btn" id="profile-btn" aria-haspopup="menu" aria-expanded="false" aria-label="사용자 프로필"><span id="avatar-initial">?</span></button>
+            <div class="dropdown" id="profile-menu" role="menu" hidden>
+              <div class="dropdown-head"><div class="muted small">로그인 계정</div><div id="profile-email" class="ellipsis"></div></div>
+              <button role="menuitem" data-action="open-settings"><i data-lucide="settings"></i>환경설정</button>
+              <button role="menuitem" data-action="logout" class="danger"><i data-lucide="log-out"></i>로그아웃</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="stats" aria-label="현황">
+        <div class="stat-card"><div class="stat-icon"><i data-lucide="layers"></i></div><div><div class="stat-label">전체 웹앱</div><div class="stat-value" id="stat-total">0</div></div></div>
+        <div class="stat-card"><div class="stat-icon star"><i data-lucide="star"></i></div><div><div class="stat-label">즐겨찾기</div><div class="stat-value" id="stat-fav">0</div></div></div>
+        <div class="stat-card"><div class="stat-icon dev"><i data-lucide="hammer"></i></div><div><div class="stat-label">개발 중</div><div class="stat-value" id="stat-dev">0</div></div></div>
+      </section>
+
+      <section class="toolbar" aria-label="검색 및 필터">
+        <div class="toolbar-row">
+          <div class="search">
+            <i data-lucide="search"></i>
+            <input id="search-input" type="search" placeholder="웹앱 이름 또는 설명 검색" aria-label="검색" />
+          </div>
+          <div class="toolbar-right">
+            <button class="chip-toggle" id="fav-filter" aria-pressed="false" title="즐겨찾기만 보기"><i data-lucide="star"></i><span>즐겨찾기</span></button>
+            <label class="select-wrap" title="정렬">
+              <i data-lucide="arrow-up-down"></i>
+              <select id="sort-select" aria-label="정렬">
+                <option value="custom">사용자 지정 순</option>
+                <option value="recent">최근 실행 순</option>
+                <option value="name">이름 순</option>
+                <option value="created">최근 등록 순</option>
+              </select>
+            </label>
+            <button class="btn btn-primary" id="add-btn"><i data-lucide="plus"></i><span>웹앱 추가</span></button>
+          </div>
+        </div>
+        <div class="chips" id="category-chips" role="tablist" aria-label="카테고리"></div>
+      </section>
+
+      <p class="drag-hint muted small" id="drag-hint" hidden><i data-lucide="grip-vertical"></i> 카드를 끌어서 순서를 바꿀 수 있어요. (즐겨찾기는 항상 위에 표시됩니다)</p>
+      <section class="grid" id="app-grid" aria-label="웹앱 목록"></section>
+      <p class="empty muted" id="empty-msg" hidden>조건에 맞는 웹앱이 없습니다.</p>
+    </main>
+  </div>
+
+  <!-- ============ 모달: 웹앱 등록/수정 ============ -->
+  <div class="modal" id="app-modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
+      <div class="modal-head">
+        <h3 id="app-modal-title">웹앱 등록</h3>
+        <button class="icon-btn" data-close aria-label="닫기"><i data-lucide="x"></i></button>
+      </div>
+      <form id="app-form" class="form modal-body" novalidate>
+        <div class="icon-preview-row">
+          <div class="app-icon lg" id="form-icon-preview"><i data-lucide="app-window"></i></div>
+          <div class="grow">
+            <label class="field"><span>웹앱 이름 <b class="req">*</b></span><input name="name" maxlength="60" required /></label>
+          </div>
+        </div>
+        <label class="field"><span>접속 URL <b class="req">*</b></span><input name="url" type="url" inputmode="url" placeholder="https://" /></label>
+        <p class="field-error" data-error-for="url" hidden></p>
+        <label class="field"><span>설명</span><textarea name="description" rows="2" maxlength="300" placeholder="간단한 설명"></textarea></label>
+        <div class="two-col">
+          <label class="field"><span>카테고리</span><select name="category_id" id="form-category"></select></label>
+          <label class="field"><span>개발 상태</span>
+            <select name="status">
+              <option value="dev">개발 중</option>
+              <option value="live">운영 중</option>
+              <option value="archived">보관</option>
+            </select>
+          </label>
+        </div>
+        <div class="field"><span>아이콘</span><div class="icon-picker" id="icon-picker" role="listbox" aria-label="아이콘 선택"></div></div>
+        <div class="field"><span>아이콘 색상</span>
+          <div class="color-picker" id="color-picker">
+            <label class="swatch custom" title="직접 선택"><input type="color" id="custom-color" /><i data-lucide="plus"></i></label>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" name="favorite" /><span>즐겨찾기에 추가</span></label>
+        <p class="form-error" id="app-form-error" hidden></p>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close>취소</button>
+          <button type="submit" class="btn btn-primary" id="app-save-btn">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ 모달: 확인 ============ -->
+  <div class="modal" id="confirm-modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="modal-body center">
+        <div class="confirm-icon"><i data-lucide="triangle-alert"></i></div>
+        <h3 id="confirm-title">확인</h3>
+        <p id="confirm-msg" class="muted"></p>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-close id="confirm-cancel">취소</button>
+          <button class="btn btn-danger" id="confirm-ok">확인</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 모달: 환경설정 ============ -->
+  <div class="modal" id="settings-modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h3 id="settings-title">환경설정</h3>
+        <button class="icon-btn" data-close aria-label="닫기"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <h4>화면 테마</h4>
+        <div class="segmented" id="theme-seg">
+          <button data-theme-val="light"><i data-lucide="sun"></i>라이트</button>
+          <button data-theme-val="dark"><i data-lucide="moon"></i>다크</button>
+          <button data-theme-val="system"><i data-lucide="sun-moon"></i>시스템</button>
+        </div>
+
+        <h4>카테고리 관리</h4>
+        <ul class="cat-list" id="cat-list"></ul>
+        <form class="inline-form" id="cat-add-form">
+          <input name="name" maxlength="30" placeholder="새 카테고리 이름" required />
+          <button class="btn btn-primary" type="submit"><i data-lucide="plus"></i>추가</button>
+        </form>
+
+        <h4>데이터 백업</h4>
+        <p class="muted small">웹앱·카테고리 정보를 JSON 파일로 저장하거나 불러옵니다. 백업 파일에는 실제 URL이 들어 있으니 안전한 곳에 보관하세요.</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="export-btn"><i data-lucide="download"></i>JSON 내보내기</button>
+          <label class="btn btn-ghost"><i data-lucide="upload"></i>JSON 가져오기<input type="file" id="import-input" accept="application/json,.json" hidden /></label>
+        </div>
+
+        <h4>계정</h4>
+        <div class="account-row">
+          <span id="settings-email" class="ellipsis"></span>
+          <button class="btn btn-ghost danger" id="logout-btn"><i data-lucide="log-out"></i>로그아웃</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 모달: 가져오기 방식 ============ -->
+  <div class="modal" id="import-modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel sm" role="dialog" aria-modal="true" aria-labelledby="import-title">
+      <div class="modal-body">
+        <h3 id="import-title">JSON 가져오기</h3>
+        <p class="muted" id="import-summary"></p>
+        <label class="radio"><input type="radio" name="import-mode" value="merge" checked /><span><b>추가</b> — 기존 데이터는 그대로 두고 덧붙입니다.</span></label>
+        <label class="radio"><input type="radio" name="import-mode" value="replace" /><span><b>교체</b> — 기존 웹앱·카테고리를 모두 지우고 파일 내용으로 바꿉니다.</span></label>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-close>취소</button>
+          <button class="btn btn-primary" id="import-ok">가져오기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toasts" aria-live="polite"></div>
+
+  <!-- 라이브러리 (버전 고정) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@1.86.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

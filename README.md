@@ -1,0 +1,238 @@
+# MY WORKSPACE
+
+여러 개의 개인 웹앱·대시보드를 한 페이지에서 관리하고 실행하는 **개인 통합 포털**입니다.
+회사 PC, 개인 PC, 스마트폰 어디서든 같은 URL로 접속하면 같은 목록이 보입니다.
+
+- 정적 사이트(HTML · CSS · JavaScript) — 빌드 과정 없음
+- 배포: **GitHub Pages** (무료)
+- 데이터 · 로그인 · 기기 간 동기화: **Supabase** (무료 플랜)
+- UI: Pretendard 폰트, Lucide 아이콘, 라이트/다크 모드, 반응형(4/3/2/1열)
+
+---
+
+## 1. 주요 기능
+
+| 구분 | 기능 |
+|---|---|
+| 현황 | 전체 웹앱 수 · 즐겨찾기 수 · 개발 중 웹앱 수 자동 집계 |
+| 검색/필터 | 이름·설명 검색, 카테고리 필터, 즐겨찾기만 보기 |
+| 정렬 | 사용자 지정 순(드래그 앤 드롭) · 최근 실행 순 · 이름 순 · 최근 등록 순 — 즐겨찾기는 항상 위 |
+| 카드 | 아이콘·색상, 이름, 설명, 카테고리, 상태(개발 중/운영 중/보관), 별표, ⋮ 메뉴(수정/URL 복사/삭제), 열기(새 탭) |
+| 등록/수정 | 팝업에서 이름·URL·설명·카테고리·아이콘·색상·상태·즐겨찾기 입력, URL 유효성 검사(http/https만 허용) |
+| 카테고리 | 환경설정에서 추가 · 이름 변경 · 삭제 · 순서 변경(삭제 시 소속 웹앱은 '미분류'로 이동) |
+| 백업 | JSON 내보내기 / 가져오기(추가 또는 전체 교체) |
+| 계정 | 이메일+비밀번호 로그인(공개 회원가입 없음), 로그인 유지, 로그아웃, 비밀번호 재설정 메일 |
+| 동기화 | Supabase 실시간(Realtime) 구독 + 탭으로 돌아올 때 자동 새로고침 |
+| 기타 | 삭제 전 확인 팝업, 다크모드 설정 동기화, 스마트폰 홈 화면에 추가 가능(manifest) |
+
+처음 로그인하면 테스트용 카드 3개(URL 없음)와 기본 카테고리(회사 업무/개인/기타)가 자동으로 만들어집니다.
+테스트 카드는 ⋮ > 수정에서 실제 정보로 바꾸거나 삭제하세요.
+
+---
+
+## 2. 폴더 구조
+
+```
+my-workspace/
+├── index.html              # 화면 전체 (로그인 · 대시보드 · 팝업)
+├── css/styles.css          # 디자인 (라이트/다크 변수, 반응형)
+├── js/config.js            # Supabase 공개 연결 정보 (URL + publishable/anon 키)
+├── js/store.js             # 데이터 계층 (SupabaseStore / DemoStore)
+├── js/app.js               # 화면 동작 (렌더링, 등록/수정/삭제, 드래그, 백업 …)
+├── supabase/schema.sql     # DB 테이블 · RLS 정책 · 트리거 (SQL Editor 에서 1회 실행)
+├── favicon.svg, manifest.webmanifest
+├── .nojekyll               # GitHub Pages 가 파일을 그대로 서비스하도록
+└── README.md
+```
+
+---
+
+## 3. 처음 설정하기 (사용자가 직접 할 일)
+
+### 3-1. Supabase 프로젝트 만들기
+1. https://supabase.com 에 로그인 → **New project**
+2. 이름(예: `my-workspace`), DB 비밀번호(안전한 곳에 보관), 지역 **Northeast Asia (Seoul)** 선택 → Free 플랜으로 생성
+3. 생성이 끝날 때까지 1~2분 기다립니다.
+
+### 3-2. 데이터베이스 만들기
+1. 왼쪽 메뉴 **SQL Editor** → **New query**
+2. 이 저장소의 `supabase/schema.sql` 내용을 전부 붙여 넣고 **Run**
+3. **Table Editor** 에 `apps`, `categories`, `user_settings` 3개 테이블이 생겼는지 확인
+4. **Authentication > Policies** 에서 세 테이블 모두 *RLS enabled* 와 정책 1개씩 있는지 확인
+
+### 3-3. 공개 회원가입 막고, 내 계정 만들기
+1. **Authentication > Sign In / Providers** (또는 *Providers > Email*)
+   - **Allow new users to sign up** → **끄기** (공개 회원가입 차단)
+   - Email 로그인은 켜 둡니다.
+2. **Authentication > Users > Add user > Create new user**
+   - 내 이메일, 비밀번호(8자 이상 권장) 입력
+   - **Auto Confirm User** 체크 → Create
+
+> 이렇게 하면 내가 직접 만든 계정 외에는 아무도 가입·로그인할 수 없습니다.
+
+### 3-4. 연결 정보 넣기
+1. **Project Settings > API Keys**(또는 *Data API*)에서 복사
+   - **Project URL** : `https://xxxx.supabase.co`
+   - **Publishable key** (`sb_publishable_…`) — 없으면 *Legacy API keys* 의 **anon public** 키
+2. `js/config.js` 에 붙여 넣기
+   ```js
+   window.MW_CONFIG = {
+     SUPABASE_URL: 'https://xxxx.supabase.co',
+     SUPABASE_ANON_KEY: 'sb_publishable_xxxxxxxx',
+   };
+   ```
+   > ⛔ **secret / service_role 키는 절대 넣지 마세요.** 화면에서 입력할 때도 자동으로 거부됩니다.
+   >
+   > publishable(anon) 키는 원래 브라우저에 공개되도록 만든 키입니다. 데이터는 RLS 정책으로 보호되므로,
+   > 로그인하지 않은 사람은 이 키를 알아도 아무 데이터도 볼 수 없습니다.
+   >
+   > config.js 를 비워 두고 싶다면, 첫 접속 때 화면에 입력해도 됩니다(그 브라우저에만 저장, 기기마다 1회 입력).
+
+### 3-5. 비밀번호 재설정 메일용 주소 등록 (선택)
+**Authentication > URL Configuration**
+- **Site URL** : `https://<GitHub아이디>.github.io/my-workspace/`
+- **Redirect URLs** 에도 같은 주소 추가 (로컬 테스트용 `http://localhost:8000/` 도 추가 가능)
+
+---
+
+## 4. 로컬에서 실행하기
+
+빌드 과정이 없으므로 아무 정적 서버로 열면 됩니다. (`index.html` 을 더블클릭하면 일부 기능이 막힐 수 있으니 서버 사용)
+
+```bash
+cd my-workspace
+python3 -m http.server 8000
+```
+브라우저에서 http://localhost:8000 접속.
+
+- **체험(데모) 모드**: http://localhost:8000/?demo=1
+  Supabase 없이 아무 이메일/비밀번호로 들어가 화면을 써 볼 수 있습니다. 데이터는 그 브라우저(localStorage)에만 저장됩니다.
+
+---
+
+## 5. GitHub Pages 배포
+
+> GitHub 무료 계정에서 Pages 는 **공개(Public) 저장소**에서만 동작합니다.
+> 이 저장소에는 비밀정보가 없고(웹앱 목록·URL은 모두 Supabase에 저장), 로그인 전에는 데이터가 전혀 보이지 않으므로 공개해도 안전합니다.
+> 저장소를 비공개로 유지하려면 GitHub Pro 가 필요합니다.
+
+1. GitHub 저장소 → **Settings > General > Danger Zone > Change visibility → Public**
+2. **Settings > Pages**
+   - Source: **Deploy from a branch**
+   - Branch: **main** / **/(root)** → Save
+3. 1~2분 뒤 상단에 주소가 표시됩니다: `https://<GitHub아이디>.github.io/my-workspace/`
+4. 이 주소를 회사 PC · 개인 PC 즐겨찾기, 스마트폰 홈 화면(공유 > 홈 화면에 추가)에 등록
+
+이후에는 `main` 브랜치에 push 할 때마다 자동으로 다시 배포됩니다.
+
+---
+
+## 6. 데이터베이스 구조
+
+### `categories` — 카테고리
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| id | uuid PK | |
+| user_id | uuid → auth.users | 소유자 (기본값 `auth.uid()`) |
+| name | text (1~30자) | 사용자별로 중복 불가 |
+| sort_order | int | 표시 순서 |
+| created_at | timestamptz | |
+
+### `apps` — 웹앱
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| id | uuid PK | |
+| user_id | uuid → auth.users | 소유자 |
+| name | text (1~60자) | 웹앱 이름 |
+| url | text, null 허용 | `http(s)://` 만 허용 (DB 제약조건) |
+| description | text (≤300자) | 설명 |
+| category_id | uuid → categories | 카테고리 삭제 시 `null`(미분류) |
+| icon | text | Lucide 아이콘 이름 (예: `chart-line`) |
+| color | text | `#RRGGBB` |
+| status | text | `dev`(개발 중) / `live`(운영 중) / `archived`(보관) |
+| favorite | boolean | 즐겨찾기 |
+| sort_order | int | 사용자 지정 순서 |
+| open_count | int | 실행 횟수 |
+| last_opened_at | timestamptz | 마지막 실행 시각 (최근 실행 순 정렬) |
+| created_at / updated_at | timestamptz | updated_at 은 트리거로 자동 갱신 |
+
+### `user_settings` — 사용자 설정
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| user_id | uuid PK | |
+| theme | text | `light` / `dark` / `system` |
+| sort_mode | text | `custom` / `recent` / `name` / `created` |
+| seeded | boolean | 테스트 카드 생성 여부 |
+
+### 보안 (RLS)
+- 세 테이블 모두 **Row Level Security 활성화**
+- 정책: `authenticated` 역할이며 `auth.uid() = user_id` 인 행만 **조회·등록·수정·삭제** 가능
+- `anon`(로그인 전) 역할은 테이블 권한 자체를 회수 → 로그인 전에는 어떤 데이터도 조회 불가
+- 다른 사용자의 카테고리를 내 웹앱에 연결하지 못하도록 트리거로 검사
+- Realtime 도 RLS 가 적용되어 본인 데이터 변경만 전달됨
+
+### JSON 백업 형식
+```json
+{
+  "app": "MY WORKSPACE",
+  "version": 1,
+  "exported_at": "2026-12-02T00:00:00.000Z",
+  "categories": [{ "name": "회사 업무", "sort_order": 0 }],
+  "apps": [{
+    "name": "…", "url": "https://…", "description": "…", "category": "회사 업무",
+    "icon": "chart-line", "color": "#4056D6", "status": "live", "favorite": true,
+    "sort_order": 0, "open_count": 3, "last_opened_at": null, "created_at": "…"
+  }]
+}
+```
+가져오기 시 이름이 없거나 URL 형식이 잘못된 항목은 정리(제외 또는 URL 비움)됩니다.
+⚠️ 백업 파일에는 실제 URL이 들어 있으므로 **저장소에 올리지 마세요** (`.gitignore` 에 `my-workspace-*.json` 등록됨).
+
+---
+
+## 7. 보안 체크리스트
+
+- [x] 프론트엔드에는 publishable(anon) 키만 사용 — secret/service_role 키 입력 시 자동 차단
+- [x] 모든 테이블 RLS 적용, 본인 데이터만 접근
+- [x] 로그인 전에는 웹앱 목록·URL 을 불러오지 않음 (화면에도 없음)
+- [x] 공개 회원가입 비활성화 (3-3 단계)
+- [x] 실제 회사 URL 은 소스코드가 아닌 Supabase DB 에만 저장
+- [x] 사용자 입력은 모두 텍스트로 출력(XSS 방지), URL 은 `http/https` 만 허용(`javascript:` 차단)
+- [x] 새 탭 열기에 `rel="noopener noreferrer"`, 페이지에 `noindex`(검색엔진 노출 방지)
+- [ ] (권장) Supabase **Authentication > Attack Protection** 에서 비밀번호 최소 길이·유출 비밀번호 차단 설정
+- [ ] (권장) Supabase **Advisors > Security Advisor** 를 열어 경고가 없는지 확인
+
+---
+
+## 8. 유지보수
+
+### 웹앱 추가·수정
+코드를 고칠 필요 없이 화면에서 **+ 웹앱 추가** / 카드 ⋮ > **수정** 으로 관리합니다.
+
+### 아이콘 종류 늘리기
+`js/app.js` 맨 위 `ICONS` 배열에 [Lucide](https://lucide.dev/icons) 아이콘 이름(케밥 표기, 예: `notebook-pen`)을 추가합니다.
+색상 기본 목록은 `COLORS` 배열입니다.
+
+### 디자인 바꾸기
+`css/styles.css` 맨 위 `:root`(라이트)와 `[data-theme="dark"]`(다크) 변수만 바꾸면 전체에 반영됩니다.
+카드 열 수 기준: 1280px 이상 4열 / 960px 이상 3열 / 600px 이상 2열 / 그 미만 1열.
+
+### 라이브러리 버전
+`index.html` 하단에서 버전을 고정해 사용합니다 (`@supabase/supabase-js@2.120.0`, `lucide@1.86.0`, `sortablejs@1.15.7`, Pretendard `v1.3.9`).
+올릴 때는 버전 숫자만 바꾸고 데모 모드(`?demo=1`)와 실제 로그인으로 확인하세요.
+
+### DB 구조 변경
+`supabase/schema.sql` 을 수정하고 SQL Editor 에서 변경 부분을 실행합니다. 새 테이블에는 반드시 RLS 와 `user_id` 정책을 함께 추가하세요.
+
+### 정기 백업
+환경설정 > **JSON 내보내기** 를 가끔 눌러 PC에 보관하세요.
+Supabase 무료 플랜은 **7일간 활동이 없으면 프로젝트가 일시 중지**됩니다. 중지되면 Supabase 대시보드에서 *Restore* 버튼으로 다시 켤 수 있고, 데이터는 유지됩니다.
+
+### 문제 해결
+| 증상 | 확인할 것 |
+|---|---|
+| "라이브러리를 불러오지 못했습니다" | 회사 방화벽이 `cdn.jsdelivr.net` 을 막는지 확인 |
+| 로그인 시 "이메일 또는 비밀번호가 올바르지 않습니다" | Supabase Users 에 계정이 있고 Confirmed 인지 |
+| 로그인은 되는데 목록 저장 실패 | `schema.sql` 을 실행했는지, RLS 정책이 있는지 |
+| 다른 기기에 바로 반영 안 됨 | 탭을 다시 열면 새로고침됨. Database > Publications 에서 `supabase_realtime` 에 apps/categories 포함 여부 |
+| 연결 정보를 잘못 입력함 | 브라우저 개발자도구 > Application > Local Storage 에서 `mw-config` 삭제 후 새로고침 |
