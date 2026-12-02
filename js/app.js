@@ -13,7 +13,7 @@
     'file-text', 'folder', 'book-open', 'graduation-cap', 'lightbulb', 'sparkles', 'bot', 'zap',
     'database', 'server', 'cloud', 'code', 'terminal', 'cpu', 'wrench', 'rocket',
     'globe', 'link', 'mail', 'message-circle', 'smartphone', 'monitor', 'lock', 'key',
-    'wallet', 'calculator', 'shopping-cart', 'package', 'truck', 'map', 'plane', 'house',
+    'wallet', 'banknote', 'coins', 'piggy-bank', 'circle-dollar-sign', 'hand-coins', 'receipt', 'calculator', 'shopping-cart', 'package', 'truck', 'map', 'plane', 'house',
     'heart', 'coffee', 'camera', 'image', 'music', 'video', 'gamepad-2', 'tag',
   ];
   const COLORS = ['#4056D6', '#0EA5E9', '#14B8A6', '#18A058', '#84CC16', '#F5A524', '#F97316', '#E5484D', '#EC4899', '#8B5CF6', '#64748B', '#1F2937'];
