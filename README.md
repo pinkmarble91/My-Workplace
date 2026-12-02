@@ -90,7 +90,7 @@ my-workspace/
 
 ### 3-5. 비밀번호 재설정 메일용 주소 등록 (선택)
 **Authentication > URL Configuration**
-- **Site URL** : `https://<GitHub아이디>.github.io/my-workspace/`
+- **Site URL** : `https://pinkmarble91.github.io/My-Workplace/`
 - **Redirect URLs** 에도 같은 주소 추가 (로컬 테스트용 `http://localhost:8000/` 도 추가 가능)
 
 ---
@@ -120,7 +120,7 @@ python3 -m http.server 8000
 2. **Settings > Pages**
    - Source: **Deploy from a branch**
    - Branch: **main** / **/(root)** → Save
-3. 1~2분 뒤 상단에 주소가 표시됩니다: `https://<GitHub아이디>.github.io/my-workspace/`
+3. 1~2분 뒤 상단에 주소가 표시됩니다: `https://pinkmarble91.github.io/My-Workplace/`
 4. 이 주소를 회사 PC · 개인 PC 즐겨찾기, 스마트폰 홈 화면(공유 > 홈 화면에 추가)에 등록
 
 이후에는 `main` 브랜치에 push 할 때마다 자동으로 다시 배포됩니다.
