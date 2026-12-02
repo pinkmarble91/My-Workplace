@@ -13,7 +13,7 @@
     'file-text', 'folder', 'book-open', 'graduation-cap', 'lightbulb', 'sparkles', 'bot', 'zap',
     'database', 'server', 'cloud', 'code', 'terminal', 'cpu', 'wrench', 'rocket',
     'globe', 'link', 'mail', 'message-circle', 'smartphone', 'monitor', 'lock', 'key',
-    'wallet', 'banknote', 'coins', 'piggy-bank', 'circle-dollar-sign', 'hand-coins', 'receipt', 'calculator', 'shopping-cart', 'package', 'truck', 'map', 'plane', 'house',
+    'wallet', 'won-sign', 'banknote', 'coins', 'piggy-bank', 'circle-dollar-sign', 'hand-coins', 'receipt', 'calculator', 'shopping-cart', 'package', 'truck', 'map', 'plane', 'house',
     'heart', 'coffee', 'camera', 'image', 'music', 'video', 'gamepad-2', 'tag',
   ];
   const COLORS = ['#4056D6', '#0EA5E9', '#14B8A6', '#18A058', '#84CC16', '#F5A524', '#F97316', '#E5484D', '#EC4899', '#8B5CF6', '#64748B', '#1F2937'];
@@ -54,8 +54,22 @@
   function pascal(name) {
     return name.split('-').map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join('');
   }
+  /** Lucide 에 없는 직접 만든 아이콘 (Lucide 와 같은 24x24, 선 굵기 2) */
+  const CUSTOM_ICONS = {
+    // 원화(₩) 기호
+    'won-sign': [
+      ['polyline', { points: '3 5 7.5 19 12 7 16.5 19 21 5' }],
+      ['path', { d: 'M2 10h20' }],
+      ['path', { d: 'M2 14h20' }],
+    ],
+  };
   /** Lucide 아이콘 SVG 요소 생성 */
   function icon(name) {
+    if (CUSTOM_ICONS[name] && window.lucide) {
+      const svg = window.lucide.createElement(CUSTOM_ICONS[name]);
+      svg.classList.add('lucide', 'lucide-' + name);
+      return svg;
+    }
     const def = window.lucide && (window.lucide.icons[pascal(name)] || window.lucide.icons.AppWindow);
     if (!def) return document.createElement('span');
     const svg = window.lucide.createElement(def);
