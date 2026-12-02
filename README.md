@@ -217,6 +217,10 @@ python3 -m http.server 8000
 `css/styles.css` 맨 위 `:root`(라이트)와 `[data-theme="dark"]`(다크) 변수만 바꾸면 전체에 반영됩니다.
 카드 열 수 기준: 1280px 이상 4열 / 960px 이상 3열 / 600px 이상 2열 / 그 미만 1열.
 
+### 수정 후 배포할 때 (캐시)
+`index.html` 하단·상단의 `css/styles.css?v=4`, `js/*.js?v=4` 숫자를 하나 올려서 push 하면
+사용자가 ↻ 새로고침 버튼(또는 F5)만 눌러도 바로 새 버전이 적용됩니다.
+
 ### 라이브러리 버전
 `index.html` 하단에서 버전을 고정해 사용합니다 (`@supabase/supabase-js@2.120.0`, `lucide@1.86.0`, `sortablejs@1.15.7`, Pretendard `v1.3.9`).
 올릴 때는 버전 숫자만 바꾸고 데모 모드(`?demo=1`)와 실제 로그인으로 확인하세요.

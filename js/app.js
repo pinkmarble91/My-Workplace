@@ -893,6 +893,12 @@
     });
 
     // 상단
+    $('#refresh-btn').addEventListener('click', (e) => {
+      // 데이터와 화면(디자인 변경 포함)을 모두 최신으로
+      e.currentTarget.classList.add('spinning');
+      e.currentTarget.disabled = true;
+      location.reload();
+    });
     $('#theme-btn').addEventListener('click', () => {
       const dark = document.documentElement.getAttribute('data-theme') === 'dark';
       setTheme(dark ? 'light' : 'dark');
