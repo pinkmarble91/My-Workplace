@@ -11,6 +11,6 @@
    비워 두면 첫 접속 시 화면에서 입력받아 그 브라우저에만 저장합니다.
    ===================================================================== */
 window.MW_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_URL: 'https://uyhfptgyiqqgwffznfgh.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_lg_g11A25e25SQGWGw-KKw_V16ruJ7T',
 };
