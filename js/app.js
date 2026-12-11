@@ -851,7 +851,10 @@
         showError('#setup-error', '⛔ service_role / secret 키입니다. Publishable(anon) 키를 입력하세요.'); return;
       }
       localStorage.setItem('mw-config', JSON.stringify({ url, key }));
-      location.reload();
+      // 주소 끝에 매번 다른 꼬리표를 붙여 휴대폰·브라우저 캐시를 건너뛰고 최신 화면을 받음
+      const params = new URLSearchParams(location.search);
+      params.set('r', Date.now().toString(36));
+      location.replace(location.pathname + '?' + params.toString() + location.hash);
     });
 
     // 로그인 — 아이디 저장 / 자동 로그인 체크박스 상태 복원
