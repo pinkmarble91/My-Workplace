@@ -14,11 +14,29 @@
     return res.data;
   }
 
+  /**
+   * 로그인 정보 보관 장소
+   * - 자동 로그인 켬: localStorage (브라우저·앱을 닫아도 유지)
+   * - 자동 로그인 끔: sessionStorage (브라우저·앱을 닫으면 로그아웃)
+   */
+  const KEEP_KEY = 'mw-keep-login';
+  const keepLogin = () => { try { return localStorage.getItem(KEEP_KEY) !== '0'; } catch (e) { return true; } };
+  const authStorage = {
+    getItem: (k) => { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch (e) { return null; } },
+    setItem: (k, v) => {
+      try {
+        if (keepLogin()) { localStorage.setItem(k, v); sessionStorage.removeItem(k); }
+        else { sessionStorage.setItem(k, v); localStorage.removeItem(k); }
+      } catch (e) {}
+    },
+    removeItem: (k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} },
+  };
+
   /* ------------------------------------------------------------------ */
   class SupabaseStore {
     constructor(url, key) {
       this.client = window.supabase.createClient(url, key, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'mw-auth' },
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'mw-auth', storage: authStorage },
       });
       this.isDemo = false;
       this.channel = null;

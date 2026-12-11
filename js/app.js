@@ -854,14 +854,26 @@
       location.reload();
     });
 
-    // 로그인
+    // 로그인 — 아이디 저장 / 자동 로그인 체크박스 상태 복원
+    try {
+      const savedId = localStorage.getItem('mw-saved-id');
+      if (savedId) { $('#login-form').email.value = savedId; $('#save-id').checked = true; }
+      $('#keep-login').checked = localStorage.getItem('mw-keep-login') !== '0';
+    } catch (e) {}
     $('#login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = $('#login-btn');
       showError('#login-error', '');
       btn.disabled = true; btn.textContent = '로그인 중…';
+      const email = e.target.email.value.trim();
       try {
-        await state.store.signIn(e.target.email.value.trim(), e.target.password.value);
+        // 로그인 전에 저장해야 세션이 올바른 곳(localStorage/sessionStorage)에 저장됨
+        localStorage.setItem('mw-keep-login', $('#keep-login').checked ? '1' : '0');
+        if ($('#save-id').checked) localStorage.setItem('mw-saved-id', email);
+        else localStorage.removeItem('mw-saved-id');
+      } catch (_) {}
+      try {
+        await state.store.signIn(email, e.target.password.value);
         e.target.password.value = '';
         const user = await state.store.getUser();
         if (user && !state.inApp) { state.user = user; await enterApp(); }

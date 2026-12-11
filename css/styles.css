@@ -275,3 +275,6 @@ body.modal-open { overflow: hidden; }
 .toast { background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: var(--shadow-lg); animation: pop .2s; display: flex; align-items: center; gap: 8px; }
 .toast.error { background: var(--danger); color: #fff; }
 .toast svg.lucide { width: 16px; height: 16px; }
+
+.login-options { display: flex; gap: 18px; flex-wrap: wrap; margin-top: -2px; }
+.login-options .check { font-size: 14px; color: var(--text-2); }
