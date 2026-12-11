@@ -8,7 +8,13 @@
   <meta name="theme-color" content="#F5F6F9" />
   <title>MY WORKSPACE</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="manifest" href="manifest.webmanifest?v=5" />
+  <!-- 휴대폰 홈 화면에 앱처럼 설치 -->
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="WORKSPACE" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <script>
     // 화면 깜빡임 방지: 저장된 테마를 가장 먼저 적용
     (function () {
@@ -20,7 +26,7 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
 </head>
 <body>
   <!-- ============ 0. 로딩 ============ -->
@@ -255,8 +261,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@1.86.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js"></script>
-  <script src="js/config.js?v=4"></script>
-  <script src="js/store.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/config.js?v=5"></script>
+  <script src="js/store.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>
