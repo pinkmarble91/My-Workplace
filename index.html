@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#F5F6F9" />
   <title>MY WORKSPACE</title>
-  <link rel="icon" href="icons/favicon-64.png?v=8" type="image/png" />
-  <link rel="manifest" href="manifest.webmanifest?v=8" />
+  <link rel="icon" href="icons/favicon-64.png?v=9" type="image/png" />
+  <link rel="manifest" href="manifest.webmanifest?v=9" />
   <!-- 휴대폰 홈 화면에 앱처럼 설치 -->
-  <link rel="apple-touch-icon" href="icons/icon-180.png?v=8" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png?v=9" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="WORKSPACE" />
@@ -26,7 +26,7 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/styles.css?v=8" />
+  <link rel="stylesheet" href="css/styles.css?v=9" />
 </head>
 <body>
   <!-- ============ 0. 로딩 ============ -->
@@ -158,8 +158,12 @@
             <label class="field"><span>웹앱 이름 <b class="req">*</b></span><input name="name" maxlength="60" required /></label>
           </div>
         </div>
-        <label class="field"><span>접속 URL <b class="req">*</b></span><input name="url" type="url" inputmode="url" placeholder="https://" /></label>
-        <p class="field-error" data-error-for="url" hidden></p>
+        <div class="field">
+          <span>접속 링크 <b class="req">*</b> <small class="muted">2개 이상이면 카드에 이름별 버튼으로 표시돼요</small></span>
+          <div class="link-list" id="link-list"></div>
+          <button type="button" class="btn btn-ghost link-add" id="link-add-btn"><i data-lucide="plus"></i>링크 추가</button>
+        </div>
+        <p class="field-error" data-error-for="links" hidden></p>
         <label class="field"><span>설명</span><textarea name="description" rows="2" maxlength="300" placeholder="간단한 설명"></textarea></label>
         <div class="two-col">
           <label class="field"><span>카테고리</span><select name="category_id" id="form-category"></select></label>
@@ -265,8 +269,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@1.86.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js"></script>
-  <script src="js/config.js?v=8"></script>
-  <script src="js/store.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/config.js?v=9"></script>
+  <script src="js/store.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>

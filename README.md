@@ -154,6 +154,7 @@ python3 -m http.server 8000
 | sort_order | int | 사용자 지정 순서 |
 | open_count | int | 실행 횟수 |
 | last_opened_at | timestamptz | 마지막 실행 시각 (최근 실행 순 정렬) |
+| links | jsonb | 여러 링크 `[{label, url}]` (최대 10개). 2개 이상일 때만 사용, 카드에 이름별 버튼으로 표시. 1개면 `[]` 이고 `url` 사용 |
 | created_at / updated_at | timestamptz | updated_at 은 트리거로 자동 갱신 |
 
 ### `user_settings` — 사용자 설정

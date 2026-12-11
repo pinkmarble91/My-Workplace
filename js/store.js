@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const APP_COLUMNS = 'id,name,url,description,category_id,icon,color,status,favorite,sort_order,open_count,last_opened_at,created_at,updated_at';
+  const APP_COLUMNS = 'id,name,url,description,category_id,icon,color,status,favorite,sort_order,open_count,last_opened_at,created_at,updated_at,links';
 
   function check(res) {
     if (res.error) throw res.error;
@@ -182,7 +182,7 @@
     _newApp(row) {
       const now = new Date().toISOString();
       return Object.assign({ id: this._uuid(), description: '', icon: 'app-window', color: '#4056D6', status: 'dev', favorite: false,
-        sort_order: 0, open_count: 0, last_opened_at: null, created_at: now, updated_at: now, url: null, category_id: null }, row);
+        sort_order: 0, open_count: 0, last_opened_at: null, created_at: now, updated_at: now, url: null, category_id: null, links: [] }, row);
     }
     async createApp(row) { const d = this._read(); const r = this._newApp(row); d.apps.push(r); this._write(d); return r; }
     async createApps(rows) { const d = this._read(); const rs = rows.map((r) => this._newApp(r)); d.apps.push(...rs); this._write(d); return rs; }

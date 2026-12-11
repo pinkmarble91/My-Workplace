@@ -373,12 +373,21 @@
     setupGridSortable(customSort);
   }
 
+  /** 카드의 링크 목록: links 가 2개 이상이면 그대로, 아니면 기존 url 하나 */
+  function cardLinks(a) {
+    const links = Array.isArray(a.links) ? a.links.filter((l) => l && l.url) : [];
+    if (links.length >= 2) return links;
+    return a.url ? [{ label: '열기', url: a.url }] : [];
+  }
+
   function appCard(a, draggable) {
-    const hasUrl = !!a.url;
-    const openBtn = hasUrl
-      ? h('a', { class: 'btn btn-primary open-btn', href: a.url, target: '_blank', rel: 'noopener noreferrer',
-        onclick: () => recordOpen(a) }, '열기', icon('external-link'))
-      : h('button', { class: 'btn open-btn disabled', title: 'URL을 등록하세요', onclick: () => openAppModal(a) }, 'URL 미등록');
+    const links = cardLinks(a);
+    const linkBtn = (l, text) => h('a', { class: 'btn btn-primary open-btn', href: l.url, target: '_blank', rel: 'noopener noreferrer',
+      title: l.url, onclick: () => recordOpen(a) }, h('span', { text }), icon('external-link'));
+    let openBtn;
+    if (links.length >= 2) openBtn = h('div', { class: 'link-btns' }, links.map((l) => linkBtn(l, l.label)));
+    else if (links.length === 1) openBtn = linkBtn(links[0], '열기');
+    else openBtn = h('button', { class: 'btn open-btn disabled', title: 'URL을 등록하세요', onclick: () => openAppModal(a) }, 'URL 미등록');
 
     return h('article', { class: 'card' + (a.status === 'archived' ? ' archived' : ''), 'data-id': a.id },
       h('div', { class: 'card-top' },
@@ -447,7 +456,8 @@
     const r = btn.getBoundingClientRect();
     cardMenuEl = h('div', { class: 'dropdown', role: 'menu', dataset: { id: app.id }, style: 'position:fixed;min-width:150px' },
       h('button', { role: 'menuitem', onclick: () => { closeCardMenu(); openAppModal(app); } }, icon('pencil'), '수정'),
-      app.url ? h('button', { role: 'menuitem', onclick: () => { closeCardMenu(); copyUrl(app.url); } }, icon('link'), 'URL 복사') : null,
+      cardLinks(app).map((l, _, all) => h('button', { role: 'menuitem', onclick: () => { closeCardMenu(); copyUrl(l.url); } },
+        icon('link'), all.length > 1 ? `${l.label} URL 복사` : 'URL 복사')),
       h('button', { role: 'menuitem', class: 'danger', onclick: () => { closeCardMenu(); deleteApp(app); } }, icon('trash-2'), '삭제'));
     document.body.append(cardMenuEl);
     const mw = cardMenuEl.offsetWidth, mh = cardMenuEl.offsetHeight;
@@ -572,7 +582,8 @@
     let defaultCat = state.filter.cat !== 'all' && state.filter.cat !== 'none' ? state.filter.cat : (state.categories[0] && state.categories[0].id);
     fillCategorySelect(app ? app.category_id : defaultCat);
     f.name.value = app ? app.name : '';
-    f.url.value = app && app.url ? app.url : '';
+    const initial = app ? cardLinks(app) : [];
+    renderLinkRows(initial.length ? initial.map((l) => ({ label: initial.length > 1 ? l.label : '', url: l.url })) : [{ label: '', url: '' }]);
     f.description.value = app ? app.description || '' : '';
     f.status.value = app ? app.status : 'dev';
     f.favorite.checked = app ? !!app.favorite : false;
@@ -581,7 +592,53 @@
     $('#custom-color').value = formState.color;
     syncPickers();
     openModal('#app-modal');
-    setTimeout(() => (app && !app.url ? f.url : f.name).focus(), 30);
+    setTimeout(() => (app && !initial.length ? $('#link-list .link-url') : f.name).focus(), 30);
+  }
+
+  /* 링크 편집 행 (이름 + 주소 + 삭제) */
+  const MAX_LINKS = 10;
+  function linkRow(l) {
+    const row = h('div', { class: 'link-row' },
+      h('input', { class: 'link-label', maxlength: '20', placeholder: '이름', value: l.label || '', 'aria-label': '링크 이름' }),
+      h('input', { class: 'link-url', type: 'url', inputmode: 'url', placeholder: 'https://', value: l.url || '', 'aria-label': '링크 주소' }),
+      h('button', { type: 'button', class: 'icon-btn danger', title: '링크 삭제', 'aria-label': '링크 삭제',
+        onclick: () => dropLinkRow(row) }, icon('trash-2')));
+    row.querySelector('.link-url').addEventListener('blur', (e) => {
+      if (!e.target.value.trim()) return;
+      const u = normalizeUrl(e.target.value);
+      if (u.ok) { e.target.value = u.url; e.target.classList.remove('invalid'); }
+      else e.target.classList.add('invalid');
+    });
+    return row;
+  }
+  function dropLinkRow(row) {
+    row.parentNode.removeChild(row);
+    if (!$$('#link-list .link-row').length) $('#link-list').append(linkRow({}));
+    syncLinkUi();
+  }
+  function renderLinkRows(list) { $('#link-list').replaceChildren(...list.map(linkRow)); syncLinkUi(); }
+  function syncLinkUi() {
+    const rows = $$('#link-list .link-row');
+    const multi = rows.length > 1;
+    rows.forEach((r, i) => { r.querySelector('.link-label').placeholder = multi ? `이름 (예: 링크${i + 1})` : '이름 (선택)'; });
+    $('#link-add-btn').hidden = rows.length >= MAX_LINKS;
+  }
+  /** 편집 화면의 링크를 검사해서 { ok, links:[{label,url}] } 반환 */
+  function readLinkRows() {
+    $$('#link-list .invalid').forEach((el) => el.classList.remove('invalid'));
+    const rows = $$('#link-list .link-row').filter((r) => r.querySelector('.link-url').value.trim() || r.querySelector('.link-label').value.trim());
+    if (!rows.length) return { ok: false, msg: '링크(URL)를 1개 이상 입력하세요.', el: $('#link-list .link-url') };
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+      const urlEl = rows[i].querySelector('.link-url'), labelEl = rows[i].querySelector('.link-label');
+      const u = normalizeUrl(urlEl.value);
+      if (!u.ok) { urlEl.classList.add('invalid'); return { ok: false, msg: u.msg, el: urlEl }; }
+      urlEl.value = u.url;
+      const label = labelEl.value.trim().slice(0, 20);
+      if (!label && rows.length > 1) { labelEl.classList.add('invalid'); return { ok: false, msg: '링크가 2개 이상이면 각 링크의 이름을 입력하세요.', el: labelEl }; }
+      out.push({ label: label || '열기', url: u.url });
+    }
+    return { ok: true, links: out };
   }
 
   function clearFormErrors() {
@@ -596,6 +653,10 @@
     if (el) { el.textContent = msg; el.hidden = false; }
     else showError('#app-form-error', msg);
   }
+  function showFieldError(name, msg) {
+    const el = $(`#app-form [data-error-for="${name}"]`);
+    if (el) { el.textContent = msg; el.hidden = false; } else showError('#app-form-error', msg);
+  }
   function showError(sel, msg) { const el = $(sel); el.textContent = msg; el.hidden = !msg; }
 
   async function submitAppForm(e) {
@@ -604,12 +665,15 @@
     const f = e.target;
     const name = f.name.value.trim();
     if (!name) { fieldError('name', '웹앱 이름을 입력하세요.'); f.name.focus(); return; }
-    const u = normalizeUrl(f.url.value);
-    if (!u.ok) { fieldError('url', u.msg); f.url.focus(); return; }
-    const dup = state.apps.find((a) => a.url === u.url && (!editing || a.id !== editing.id));
+    const lk = readLinkRows();
+    if (!lk.ok) { showFieldError('links', lk.msg); if (lk.el) lk.el.focus(); return; }
+    const firstUrl = lk.links[0].url;
+    const dup = state.apps.find((a) => a.url === firstUrl && (!editing || a.id !== editing.id));
     const row = {
       name,
-      url: u.url,
+      url: firstUrl,
+      // 링크 1개면 기존 방식(url 하나)과 똑같이 저장, 2개 이상일 때만 links 사용
+      links: lk.links.length >= 2 ? lk.links : [],
       description: f.description.value.trim().slice(0, 300),
       category_id: f.category_id.value || null,
       icon: formState.icon,
@@ -630,7 +694,6 @@
           state.apps.push(created);
         }
       });
-      f.url.value = u.url;
       closeModal('#app-modal');
       render();
       toast(editing ? '수정했습니다.' : '등록했습니다.' + (dup ? ' (같은 URL이 이미 등록되어 있어요)' : ''));
@@ -739,7 +802,7 @@
       exported_at: new Date().toISOString(),
       categories: state.categories.map((c) => ({ name: c.name, sort_order: c.sort_order })),
       apps: state.apps.slice().sort((a, b) => a.sort_order - b.sort_order).map((a) => ({
-        name: a.name, url: a.url, description: a.description, category: a.category_id ? catName(a.category_id) : null,
+        name: a.name, url: a.url, links: Array.isArray(a.links) ? a.links : [], description: a.description, category: a.category_id ? catName(a.category_id) : null,
         icon: a.icon, color: a.color, status: a.status, favorite: a.favorite, sort_order: a.sort_order,
         open_count: a.open_count, last_opened_at: a.last_opened_at, created_at: a.created_at,
       })),
@@ -766,8 +829,15 @@
       if (a.url) { const u = normalizeUrl(a.url); if (u.ok) url = u.url; }
       const category = str(a.category, 30) || null;
       if (category && !cats.includes(category)) cats.push(category);
+      let links = (Array.isArray(a.links) ? a.links : []).slice(0, 10).map((l) => {
+        if (!l || typeof l !== 'object') return null;
+        const u = normalizeUrl(l.url); const label = str(l.label, 20);
+        return u.ok && label ? { label, url: u.url } : null;
+      }).filter(Boolean);
+      if (links.length < 2) links = [];
+      if (!url && links.length) url = links[0].url;
       return {
-        name, url, category,
+        name, url, category, links,
         description: str(a.description, 300),
         icon: typeof a.icon === 'string' && /^[a-z0-9-]{1,40}$/.test(a.icon) ? a.icon : 'app-window',
         color: isHexColor(a.color) ? a.color : COLORS[0],
@@ -953,11 +1023,13 @@
 
     // 모달
     $('#app-form').addEventListener('submit', submitAppForm);
-    $('#app-form').url.addEventListener('blur', (e) => {
-      if (!e.target.value.trim()) return;
-      const u = normalizeUrl(e.target.value);
-      if (u.ok) { e.target.value = u.url; e.target.classList.remove('invalid'); $('[data-error-for="url"]').hidden = true; }
-      else fieldError('url', u.msg);
+    $('#link-list').addEventListener('input', (e) => {
+      e.target.classList.remove('invalid');
+      $('[data-error-for="links"]').hidden = true;
+    });
+    $('#link-add-btn').addEventListener('click', () => {
+      if ($$('#link-list .link-row').length >= MAX_LINKS) return;
+      const row = linkRow({}); $('#link-list').append(row); syncLinkUi(); row.querySelector('.link-label').focus();
     });
     $$('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeModal('#' + m.id); }));
     $$('#theme-seg button').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.themeVal)));

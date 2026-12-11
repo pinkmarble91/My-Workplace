@@ -145,3 +145,30 @@ exception when undefined_object then
   raise notice 'supabase_realtime publication not found — realtime skipped';
 end;
 $$;
+
+-- ---------------------------------------------------------------------
+-- 7) 카드 하나에 여러 링크 (2026-12 추가)
+--    links = [{"label":"팀장","url":"https://..."}, ...]  (최대 10개)
+--    링크가 1개인 카드는 links = [] 이고 url 만 사용 (기존 방식 그대로)
+-- ---------------------------------------------------------------------
+create or replace function public.valid_app_links(l jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select jsonb_typeof(l) = 'array'
+     and jsonb_array_length(l) <= 10
+     and not exists (
+       select 1 from jsonb_array_elements(l) e
+       where jsonb_typeof(e) <> 'object'
+          or jsonb_typeof(e->'label') <> 'string'
+          or jsonb_typeof(e->'url') <> 'string'
+          or char_length(e->>'label') not between 1 and 20
+          or (e->>'url') !~* '^https?://[^\s]+$'
+     );
+$$;
+
+alter table public.apps add column if not exists links jsonb not null default '[]'::jsonb;
+alter table public.apps drop constraint if exists apps_links_valid;
+alter table public.apps add constraint apps_links_valid check (public.valid_app_links(links));

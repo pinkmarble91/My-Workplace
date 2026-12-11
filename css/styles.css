@@ -278,3 +278,18 @@ body.modal-open { overflow: hidden; }
 
 .login-options { display: flex; gap: 18px; flex-wrap: wrap; margin-top: -2px; }
 .login-options .check { font-size: 14px; color: var(--text-2); }
+
+/* 여러 링크 버튼 */
+.card-foot { flex-wrap: wrap; }
+.link-btns { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.link-btns .open-btn { margin-left: 0; padding: 0 12px; max-width: 140px; }
+.link-btns .open-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-list { display: flex; flex-direction: column; gap: 8px; }
+.link-row { display: grid; grid-template-columns: 96px 1fr 36px; gap: 6px; align-items: center; }
+.link-row input { height: 40px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; outline: none; width: 100%; min-width: 0; }
+.link-row input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.link-row input.invalid { border-color: var(--danger); }
+.link-row .icon-btn { width: 36px; height: 36px; }
+.link-add { align-self: flex-start; height: 34px; font-size: 13px; margin-top: 2px; }
+.field small { font-weight: 400; font-size: 12px; }
+@media (max-width: 599px) { .link-row { grid-template-columns: 72px 1fr 36px; } }
