@@ -2,6 +2,7 @@
    지적 이력 검색 (개인용)
    - 워크스페이스와 같은 Supabase 프로젝트·같은 로그인(storageKey 'mw-auth')을 씀
    - 읽기 전용: 표 hyg_findings / hyg_checklist_items / hyg_sync / 보기 hyg_inspectors
+   - '내 점검 확인': 함수 hyg_my_check (내 지적을 다른 점검자 기록과 비교 → 항목·오타 의심)
    - 데이터는 RLS로 등록된 계정만 보임 (로그아웃·다른 계정 = 0건)
    ===================================================================== */
 (function () {
@@ -23,6 +24,11 @@
   const SPACE = /[\s 　​]/;          // DB search_text 와 같은 기준
   const SPACES = /[\s 　​]+/;
   const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+  const ME_DAYS = [{ d: 14, label: '2주' }, { d: 30, label: '1달' }];
+  const ME_TTL = 10 * 60 * 1000;   // 내 점검 확인 결과를 다시 쓰는 시간
+  const LS = { me: 'hyg-me', days: 'hyg-me-days', typoOk: 'hyg-typo-ok', mode: 'hyg-mode' };
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
 
   const $ = (s, el) => (el || document).querySelector(s);
 
@@ -35,6 +41,8 @@
     period: DEFAULT_PERIOD, inspector: '', item: { major: '', no: 0 },
     rows: [], total: 0, offset: 0, hasMore: false,
     reqId: 0, others: new Map(), syncAt: 0,
+    mode: 'search', sheet: '',
+    me: '', meDays: 14, meData: null, meKey: '', meAt: 0, meReq: 0, typoOk: new Set(),
   };
 
   /* ---------------- 로그인 정보 보관 (워크스페이스 js/store.js 와 똑같이) ---------------- */
@@ -75,6 +83,7 @@
     check: '<path d="M20 6L9 17l-5-5"/>',
     down: '<path d="M6 9l6 6 6-6"/>',
     up: '<path d="M18 15l-6-6-6 6"/>',
+    right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   };
   const pad = (n) => String(n).padStart(2, '0');
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -177,12 +186,26 @@
 
   /* ---------------- 화면 전환 ---------------- */
   function show(which) {
+    const app = which === 'app', me = state.mode === 'me';
     $('#s-boot').hidden = which !== 'boot';
     $('#s-login').hidden = which !== 'login';
     $('#s-denied').hidden = which !== 'denied';
-    $('#s-app').hidden = which !== 'app';
-    $('#s-controls').hidden = which !== 'app';
-    if (which !== 'app') { $('#s-updated').textContent = ''; $('#s-alert').hidden = true; }
+    $('#s-tabs').hidden = !app;
+    $('#s-controls').hidden = !app || me;
+    $('#s-mebar').hidden = !app || !me;
+    $('#s-app').hidden = !app || me;
+    $('#s-me').hidden = !app || !me;
+    if (!app) { $('#s-updated').textContent = ''; $('#s-alert').hidden = true; }
+  }
+
+  function setMode(mode) {
+    if (state.mode === mode) return;
+    state.mode = mode;
+    try { sessionStorage.setItem(LS.mode, mode); } catch (e) {}
+    for (const b of document.querySelectorAll('.s-tab')) b.setAttribute('aria-selected', String(b.dataset.mode === mode));
+    show('app');
+    window.scrollTo(0, 0);
+    if (mode === 'me') loadMe(false);
   }
   function fatal(msg) {
     show('denied');
@@ -215,10 +238,20 @@
     state.checklistRows = ck.data.sort((a, b) => MAJORS.indexOf(a.major) - MAJORS.indexOf(b.major) || a.item_no - b.item_no);
     for (const r of state.checklistRows) state.checklist.set(`${r.major}|${r.item_no}`, r);
 
+    state.me = lsGet(LS.me) || '';
+    state.meDays = Number(lsGet(LS.days)) === 30 ? 30 : 14;
+    try { state.typoOk = new Set(JSON.parse(lsGet(LS.typoOk) || '[]')); } catch (e) {}
+    let mode = '';
+    try { mode = sessionStorage.getItem(LS.mode); } catch (e) {}
+    if (location.hash === '#me') mode = 'me';
+    state.mode = mode === 'me' ? 'me' : 'search';
+    for (const b of document.querySelectorAll('.s-tab')) b.setAttribute('aria-selected', String(b.dataset.mode === state.mode));
+
     show('app');
     bindUI();
     loadSync();
     runSearch(true);
+    if (state.mode === 'me') loadMe(false);
   }
 
   // 주말(토·일, 한국 시각)을 뺀 지난 시간(시) — 회사 PC는 평일에만 켜짐
@@ -427,18 +460,221 @@
     return rows;
   }
 
+  /* ---------------- 내 점검 확인 ---------------- */
+  const daysLabel = (d) => (ME_DAYS.find((x) => x.d === d) || ME_DAYS[0]).label;
+  const typoKey = (t) => `${t.word}→${t.suggest}`;
+  const liveTypos = (f) => (f.typos || []).filter((t) => !state.typoOk.has(typoKey(t)));
+
+  function updateMeChips() {
+    $('#chip-me-v').textContent = state.me || '고르기';
+    $('#chip-me').classList.toggle('on', !state.me);
+    $('#chip-days-v').textContent = daysLabel(state.meDays);
+  }
+
+  function pickMe(name) {
+    closeSheet();
+    if (!name || name === state.me) return;
+    state.me = name; lsSet(LS.me, name);
+    state.meData = null;
+    updateMeChips();
+    loadMe(true);
+  }
+
+  function fillDays(body) {
+    for (const p of ME_DAYS) {
+      body.append(opt([el('span', { class: 's-opt-t' }, `최근 ${p.label}`), el('span', { class: 's-opt-n' }, p.d === 14 ? '빠름' : '몇 초 더')],
+        state.meDays === p.d, () => {
+          closeSheet();
+          if (state.meDays === p.d) return;
+          state.meDays = p.d; lsSet(LS.days, String(p.d));
+          updateMeChips();
+          loadMe(false);
+        }));
+    }
+  }
+
+  async function loadMe(force) {
+    updateMeChips();
+    const list = $('#s-me-list'), foot = $('#s-me-foot'), count = $('#s-me-count');
+    if (!state.me) {
+      count.textContent = '';
+      foot.replaceChildren();
+      list.replaceChildren(el('li', { class: 's-pick' },
+        el('p', null, '내가 쓴 지적을 다른 점검자들이 쓴 비슷한 지적과 비교해서', el('br'), '항목이 다를 수 있는 것과 오타를 찾아 드려요.'),
+        el('button', { type: 'button', class: 'btn btn-primary', onclick: (e) => openSheet('me', e.currentTarget) }, '본인 이름 고르기')));
+      return;
+    }
+    const key = `${state.me}|${state.meDays}`;
+    if (!force && state.meData && state.meKey === key && Date.now() - state.meAt < ME_TTL) return renderMe();
+    const id = ++state.meReq;
+    count.textContent = '';
+    list.replaceChildren();
+    foot.replaceChildren(el('div', { class: 's-loading' }, el('div', { class: 'spinner' })), el('p', { class: 's-wait' }, '다른 점검자 기록과 비교하는 중… (몇 초 걸려요)'));
+    let res;
+    try { res = await state.sb.rpc('hyg_my_check', { p_inspector: state.me, p_days: state.meDays }); } catch (e) { res = { error: e }; }
+    if (id !== state.meReq) return;
+    if (isAuthError(res)) return show('login');
+    if (res.error || !res.data) {
+      const slow = res.error && (res.error.code === '57014' || /timeout|canceling statement/i.test(res.error.message || ''));
+      foot.replaceChildren(el('div', { class: 's-error' },
+        slow ? '시간이 너무 오래 걸렸어요.' : '불러오지 못했어요. 인터넷 연결을 확인해 주세요.', el('br'),
+        slow && state.meDays > 14 ? el('button', { type: 'button', class: 'btn btn-ghost', onclick: () => { state.meDays = 14; lsSet(LS.days, '14'); loadMe(true); } }, '2주로 다시 보기') : null,
+        el('button', { type: 'button', class: 'btn btn-ghost', onclick: () => loadMe(true) }, '다시 시도')));
+      return;
+    }
+    state.meData = res.data; state.meKey = key; state.meAt = Date.now();
+    renderMe();
+  }
+
+  function renderMe() {
+    const data = state.meData || {};
+    const all = Array.isArray(data.findings) ? data.findings : [];
+    const total = Number(data.total) || all.length;
+    const flagged = all.filter((f) => f.check || liveTypos(f).length);
+    const okOnes = all.filter((f) => !f.check && !liveTypos(f).length);
+    const list = $('#s-me-list'), foot = $('#s-me-foot');
+    $('#s-me-count').textContent = `최근 ${daysLabel(state.meDays)} 내 지적 ${total.toLocaleString('ko-KR')}건 · 확인 필요 ${flagged.length.toLocaleString('ko-KR')}건`;
+    list.replaceChildren();
+    foot.replaceChildren();
+    if (!total) {
+      list.append(el('li', { class: 's-empty' }, el('b', null, `최근 ${daysLabel(state.meDays)} 동안 '${state.me}' 이름의 지적이 없어요`),
+        state.meDays < 30 ? '기간을 1달로 늘리거나 이름을 확인해 주세요.' : '이름(점검자)을 확인해 주세요.'));
+      return;
+    }
+    if (!flagged.length) list.append(el('li', { class: 's-empty' }, el('b', null, '확인할 지적이 없어요'), '항목과 낱말이 다른 점검자 기록과 잘 맞아요.'));
+    for (const f of flagged) list.append(meCard(f));
+
+    if (okOnes.length) {
+      const box = el('ul', { class: 's-list s-ok-list', hidden: true });
+      const btn = el('button', { type: 'button', class: 's-more', 'aria-expanded': 'false' }, `문제 없는 지적 ${okOnes.length.toLocaleString('ko-KR')}건 보기`);
+      btn.addEventListener('click', () => {
+        const open = box.hidden;
+        box.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+        btn.textContent = open ? '접기' : `문제 없는 지적 ${okOnes.length.toLocaleString('ko-KR')}건 보기`;
+        if (open && !box.childElementCount) for (const f of okOnes) box.append(meCard(f));
+      });
+      foot.append(btn, box);
+    }
+    if (total > all.length) foot.append(el('p', { class: 's-wait' }, `최근 ${all.length}건까지만 확인했어요`));
+    foot.append(el('p', { class: 's-wait' }, '다른 점검자 기록과 비교한 추정이에요. 맞는지는 직접 판단해 주세요.'));
+  }
+
+  /** 오타 의심 낱말을 표시한 조각 */
+  function markWords(text, words) {
+    const frag = document.createDocumentFragment();
+    text = String(text || '');
+    const on = new Uint8Array(text.length);
+    for (const w of words) {
+      if (!w) continue;
+      let from = 0, at;
+      while ((at = text.indexOf(w, from)) !== -1) { on.fill(1, at, at + w.length); from = at + w.length; }
+    }
+    let i = 0;
+    while (i < text.length) {
+      let j = i; const v = on[i];
+      while (j < text.length && on[j] === v) j++;
+      const part = text.slice(i, j);
+      frag.append(v ? el('mark', { class: 's-typo' }, part) : part);
+      i = j;
+    }
+    return frag;
+  }
+
+  function copyButton(text) {
+    const b = el('button', { type: 'button', class: 's-btn s-copy', 'aria-label': '지적 내용 복사' }, svg(ICON.copy), el('span', null, '복사'));
+    let timer = 0;
+    b.addEventListener('click', async () => {
+      const ok = await copyText(text || '');
+      clearTimeout(timer);
+      b.replaceChildren(svg(ok ? ICON.check : ICON.copy), el('span', null, ok ? '복사됨' : '복사 실패'));
+      b.classList.toggle('done', ok);
+      timer = setTimeout(() => { b.replaceChildren(svg(ICON.copy), el('span', null, '복사')); b.classList.remove('done'); }, 1500);
+    });
+    return b;
+  }
+
+  function meCard(f) {
+    const typos = liveTypos(f);
+    const li = el('li', { class: `s-card${f.check || typos.length ? ' flag' : ''}`, 'data-id': f.id });
+    const cmt = el('p', { class: 's-cmt' });
+    const paint = () => cmt.replaceChildren(markWords(f.comment, liveTypos(f).map((t) => t.word)));
+    paint();
+    const dot = () => el('span', { class: 's-dot', 'aria-hidden': 'true' }, '·');
+    li.append(cmt, el('p', { class: 's-meta' }, el('span', { class: 's-item' }, itemLabel(f)), dot(), fmtShort(f.inspected_on), dot(), f.store_name));
+
+    const c = f.check;
+    if (c) {
+      const target = { major: c.major, item_no: c.item_no, mid: c.mid, item: c.item };
+      const ex = el('ul', { class: 's-ex', hidden: true });
+      const exBtn = el('button', { type: 'button', class: 's-mini', 'aria-expanded': 'false' }, '비슷한 지적 보기');
+      exBtn.addEventListener('click', () => {
+        const open = ex.hidden;
+        ex.hidden = !open;
+        exBtn.setAttribute('aria-expanded', String(open));
+        exBtn.textContent = open ? '접기' : '비슷한 지적 보기';
+        if (open && !ex.childElementCount) {
+          for (const e of (c.examples || [])) ex.append(el('li', null, e.comment, el('span', { class: 's-ex-m' }, `${e.inspector} · ${fmtShort(e.inspected_on)}`)));
+          if (!ex.childElementCount) ex.append(el('li', { class: 'muted' }, '없음'));
+        }
+      });
+      const goBtn = el('button', { type: 'button', class: 's-mini', onclick: () => goItem(c.major, c.item_no) }, '이 항목 지적 보기');
+      li.append(el('div', { class: 's-hint' },
+        el('span', { class: 's-hint-t' }, '항목 확인'),
+        el('span', null, `다른 점검자의 비슷한 지적 ${c.total}건 중 ${c.n}건이 `, el('span', { class: 's-item' }, itemLabel(target)), '에 있어요',
+          c.my_n ? ` (내 항목은 ${c.my_n}건)` : ''),
+        el('div', { class: 's-hint-row', style: 'margin-top:6px;justify-content:flex-start' }, exBtn, goBtn),
+        ex));
+    }
+    if (typos.length) {
+      const box = el('div', { class: 's-hint' }, el('span', { class: 's-hint-t' }, '오타 의심'));
+      for (const t of typos) {
+        const row = el('div', { class: 's-hint-row' },
+          el('span', null, el('b', null, t.word), ' → ', el('b', null, t.suggest), ` (다른 기록 ${Number(t.n).toLocaleString('ko-KR')}번)`));
+        row.append(el('button', { type: 'button', class: 's-mini', 'aria-label': `${t.word} 오타 아님`, onclick: () => {
+          state.typoOk.add(typoKey(t));
+          lsSet(LS.typoOk, JSON.stringify([...state.typoOk].slice(-500)));
+          row.remove();
+          paint();
+          if (!box.querySelector('.s-hint-row')) box.remove();
+          if (!f.check && !liveTypos(f).length) li.classList.remove('flag');
+          const n = (state.meData.findings || []).filter((x) => x.check || liveTypos(x).length).length;
+          $('#s-me-count').textContent = $('#s-me-count').textContent.replace(/확인 필요 [\d,]+건/, `확인 필요 ${n.toLocaleString('ko-KR')}건`);
+        } }, '아니에요'));
+        box.append(row);
+      }
+      li.append(box);
+    }
+    li.append(el('div', { class: 's-actions' }, copyButton(f.comment)));
+    return li;
+  }
+
+  // 지적 검색으로 가서 그 항목의 지적을 봄
+  function goItem(major, no) {
+    state.item = { major, no: no || 0 };
+    state.inspector = '';
+    state.q = ''; state.terms = [];
+    $('#s-q').value = ''; $('#s-clear').hidden = true;
+    updateChips();
+    setMode('search');
+    runSearch(true);
+  }
+
   /* ---------------- 필터 선택 창 ---------------- */
   let sheetReturn = null;
   function openSheet(kind, trigger) {
     sheetReturn = trigger;
     const body = $('#s-sheet-body');
     body.replaceChildren();
-    $('#s-sheet-title').textContent = { period: '기간', inspector: '점검자', item: '항목' }[kind];
+    state.sheet = kind;
+    $('#s-sheet-title').textContent = { period: '기간', inspector: '점검자', item: '항목', me: '나는 누구? (점검자)', days: '확인할 기간' }[kind];
     $('#s-sheet-back').hidden = false;
     $('#s-sheet').hidden = false;
     document.body.style.overflow = 'hidden';
     if (kind === 'period') fillPeriod(body);
-    else if (kind === 'inspector') fillInspector(body);
+    else if (kind === 'inspector') fillInspector(body, state.inspector, (name) => { state.inspector = name; afterFilter(); }, true);
+    else if (kind === 'me') fillInspector(body, state.me, pickMe, false);
+    else if (kind === 'days') fillDays(body);
     else fillItem(body);
     body.scrollTop = 0;
     const sel = $('.s-opt.sel', body);
@@ -449,6 +685,7 @@
     if ($('#s-sheet').hidden) return;
     $('#s-sheet').hidden = true;
     $('#s-sheet-back').hidden = true;
+    state.sheet = '';
     document.body.style.overflow = '';
     if (sheetReturn) sheetReturn.focus({ preventScroll: true });
   }
@@ -461,9 +698,11 @@
     }
   }
 
-  async function fillInspector(body) {
-    const pick = (name) => () => { state.inspector = name; afterFilter(); };
-    body.append(opt(el('span', { class: 's-opt-t' }, '전체'), !state.inspector, pick('')));
+  async function fillInspector(body, current, onPick, withAll) {
+    const kind = state.sheet;
+    const pick = (name) => () => onPick(name);
+    if (withAll) body.append(opt(el('span', { class: 's-opt-t' }, '전체'), !current, pick('')));
+    else body.append(el('p', { class: 's-grp' }, '이 휴대폰에만 기억해요. 내 지적을 다른 점검자 기록과 비교할 때 써요.'));
     if (!state.inspectors) {
       const wait = el('div', { class: 's-loading' }, el('div', { class: 'spinner' }));
       body.append(wait);
@@ -472,7 +711,7 @@
       if (res.error) { body.append(el('p', { class: 's-error' }, '불러오지 못했어요')); return; }
       state.inspectors = res.data.sort((a, b) => a.inspector.localeCompare(b.inspector, 'ko'));
     }
-    if ($('#s-sheet').hidden || $('#s-sheet-title').textContent !== '점검자') return;
+    if ($('#s-sheet').hidden || state.sheet !== kind) return;
     const names = state.inspectors;
     const box = el('div');
     const draw = (f) => {
@@ -481,7 +720,7 @@
       for (const it of names) {
         if (ff && !it.inspector.replace(SPACES, '').toLowerCase().includes(ff)) continue;
         box.append(opt([el('span', { class: 's-opt-t' }, it.inspector), el('span', { class: 's-opt-n' }, `${it.findings.toLocaleString('ko-KR')}건`)],
-          state.inspector === it.inspector, pick(it.inspector)));
+          current === it.inspector, pick(it.inspector)));
       }
       if (!box.childElementCount) box.append(el('p', { class: 's-empty' }, '없어요'));
     };
@@ -551,6 +790,7 @@
     clear.addEventListener('click', () => { input.value = ''; clear.hidden = true; apply(); input.focus(); });
 
     document.querySelectorAll('.s-chip').forEach((b) => b.addEventListener('click', () => openSheet(b.dataset.sheet, b)));
+    document.querySelectorAll('.s-tab').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
     $('#s-sheet-close').addEventListener('click', closeSheet);
     $('#s-sheet-back').addEventListener('click', closeSheet);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
@@ -558,6 +798,7 @@
     document.addEventListener('visibilitychange', () => recheck(5 * 60 * 1000));
     setInterval(() => recheck(10 * 60 * 1000), 60 * 1000);   // 켜 둔 채로 있어도 10분마다 다시 확인
     updateChips();
+    updateMeChips();
   }
 
   boot().catch(() => fatal('불러오지 못했어요'));

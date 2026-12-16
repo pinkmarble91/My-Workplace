@@ -13,7 +13,7 @@
   <script src="theme.js?v=1"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="../css/styles.css?v=10" />
-  <link rel="stylesheet" href="search.css?v=2" />
+  <link rel="stylesheet" href="search.css?v=3" />
 </head>
 <body class="s-body">
   <header class="s-top">
@@ -23,6 +23,16 @@
       </a>
       <h1 class="s-title">지적 이력 검색</h1>
       <span class="s-updated" id="s-updated"></span>
+    </div>
+
+    <div class="s-tabs" id="s-tabs" role="tablist" aria-label="화면" hidden>
+      <button type="button" class="s-tab" id="tab-search" role="tab" data-mode="search" aria-selected="true">지적 검색</button>
+      <button type="button" class="s-tab" id="tab-me" role="tab" data-mode="me" aria-selected="false">내 점검 확인</button>
+    </div>
+
+    <div class="s-chips s-mebar" id="s-mebar" role="group" aria-label="내 점검 확인 설정" hidden>
+      <button type="button" class="s-chip" id="chip-me" data-sheet="me"><span class="s-chip-k">나</span><span class="s-chip-v" id="chip-me-v">고르기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button type="button" class="s-chip" id="chip-days" data-sheet="days"><span class="s-chip-k">기간</span><span class="s-chip-v" id="chip-days-v">2주</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     </div>
 
     <div class="s-controls" id="s-controls" hidden>
@@ -60,12 +70,20 @@
       <a class="btn btn-ghost s-state-btn" href="../">워크스페이스로</a>
     </section>
 
+    <div class="s-alert" id="s-alert" role="alert" hidden></div>
+
     <!-- 결과 -->
     <section id="s-app" hidden>
-      <div class="s-alert" id="s-alert" role="alert" hidden></div>
       <p class="s-count" id="s-count" aria-live="polite"></p>
       <ul class="s-list" id="s-list"></ul>
       <div class="s-foot" id="s-foot"></div>
+    </section>
+
+    <!-- 내 점검 확인 -->
+    <section id="s-me" hidden>
+      <p class="s-count" id="s-me-count" aria-live="polite"></p>
+      <ul class="s-list" id="s-me-list"></ul>
+      <div class="s-foot" id="s-me-foot"></div>
     </section>
   </main>
 
@@ -83,6 +101,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="../js/config.js?v=10"></script>
-  <script src="search.js?v=2"></script>
+  <script src="search.js?v=3"></script>
 </body>
 </html>

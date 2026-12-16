@@ -291,3 +291,140 @@ $$;
 
 revoke all on function public.hyg_import(text, text, integer, integer, text, jsonb, text) from public, anon, authenticated;
 grant execute on function public.hyg_import(text, text, integer, integer, text, jsonb, text) to anon;
+
+
+-- =====================================================================
+-- 내 점검 확인 (6단계)
+-- =====================================================================
+-- 내 점검 확인: 내 지적을 다른 점검자의 비슷한 지적과 비교(항목) + 오타 의심 낱말
+--  - SECURITY INVOKER: 로그인한 본인(RLS)만 읽음. 쓰기 없음.
+--  - 항목: 비슷한 문장(pg_trgm) 상위 30건의 항목을 비슷한 정도로 가중 → 내 항목 비중 ≤ 20% 이고 다른 한 항목이 ≥ 50% 이면 '확인 필요'
+--  - 오타: 전체 지적에서 2번 이하 나온 낱말(조사 뗌)이, 20번 이상·30배 이상 나온 같은 길이 낱말과 글자 1개(그 글자 안 자모 1개)만 다르면 의심
+create or replace function public.hyg_my_check(p_inspector text, p_days integer default 14)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+with
+prm as (
+  select btrim(coalesce(p_inspector, '')) as who,
+         (now() at time zone 'Asia/Seoul')::date - greatest(1, least(coalesce(p_days, 14), 62)) as d_from
+),
+mine as (
+  select f.id, f.inspected_on, f.store_name, f.store_code, f.grade, f.major, f.mid, f.item, f.item_no, f.comment, f.search_text
+  from public.hyg_findings f, prm
+  where prm.who <> '' and f.inspector = prm.who and f.inspected_on >= prm.d_from
+  order by f.inspected_on desc
+  limit 400
+),
+nb as materialized (
+  select m.id, o.major, o.item_no, o.mid, o.item, o.comment, o.inspector, o.inspected_on, o.sim
+  from mine m
+  cross join prm
+  cross join lateral (
+    select x.major, x.item_no, x.mid, x.item, x.comment, x.inspector, x.inspected_on,
+           extensions.similarity(x.search_text, m.search_text)::numeric as sim
+    from public.hyg_findings x
+    where x.inspector <> prm.who and x.item_no is not null
+      and x.search_text operator(extensions.%) m.search_text
+    order by x.search_text operator(extensions.<->) m.search_text
+    limit 30
+  ) o
+  where m.item_no is not null
+),
+agg as (select id, major, item_no, count(*)::int as n, sum(sim) as w from nb group by 1, 2, 3),
+tot as (select id, sum(n)::int as n, sum(w) as w from agg group by 1),
+top as (select distinct on (id) id, major, item_no, n, w from agg order by id, w desc, n desc),
+flag as (
+  select m.id, t.n as total, tp.major, tp.item_no, tp.n as top_n, coalesce(a.n, 0) as my_n
+  from mine m
+  join tot t on t.id = m.id
+  join top tp on tp.id = m.id
+  left join agg a on a.id = m.id and a.major = m.major and a.item_no = m.item_no
+  where t.n >= 5
+    and tp.w / nullif(t.w, 0) >= 0.5
+    and coalesce(a.w, 0) / nullif(t.w, 0) <= 0.2
+    and (tp.major, tp.item_no) is distinct from (m.major, m.item_no)
+),
+ex as (
+  select f.id,
+         (array_agg(n.mid order by n.sim desc))[1] as mid,
+         (array_agg(n.item order by n.sim desc))[1] as item,
+         jsonb_agg(jsonb_build_object('comment', n.comment, 'inspector', n.inspector, 'inspected_on', n.inspected_on) order by n.sim desc)
+           filter (where n.rk <= 3) as examples
+  from flag f
+  join (select nb.*, row_number() over (partition by nb.id, nb.major, nb.item_no order by nb.sim desc) as rk from nb) n
+    on n.id = f.id and n.major = f.major and n.item_no = f.item_no
+  group by f.id
+),
+words as materialized (
+  select w, count(*)::int as n
+  from (
+    select regexp_replace(t, '(으로|에서|에는|에도|이며|이고|하여|하고|되어|으며|은|는|이|가|을|를|에|의|로|와|과|도|및|등)$', '') as w
+    from public.hyg_findings f, regexp_split_to_table(f.comment, '[^가-힣A-Za-z]+') t
+    where length(t) >= 3
+  ) s
+  where length(w) >= 3 and w ~ '^[가-힣]+$'
+  group by w
+),
+mytok as materialized (
+  select distinct m.id, t as tok,
+         regexp_replace(t, '(으로|에서|에는|에도|이며|이고|하여|하고|되어|으며|은|는|이|가|을|를|에|의|로|와|과|도|및|등)$', '') as stem
+  from mine m, regexp_split_to_table(m.comment, '[^가-힣A-Za-z]+') t
+  where length(t) >= 3
+),
+rare as materialized (            -- 내 낱말 중 드문 것만 먼저 (전체 드문 낱말을 다 비교하지 않게)
+  select distinct mt.stem, r.n
+  from mytok mt join words r on r.w = mt.stem and r.n <= 2
+),
+freq as materialized (            -- 자주 쓰는 낱말(20번 이상)
+  select w, n, length(w) as len from words where n >= 20
+),
+fix as materialized (
+  select r.stem, g.w as good, g.n
+  from rare r
+  cross join lateral (
+    select gg.w, gg.n from freq gg
+    where gg.len = length(r.stem) and gg.w <> r.stem and gg.n >= 30 * r.n
+      and (select count(*) = 1
+                  and bool_and(((ascii(substr(r.stem, i, 1)) - 44032) / 588 <> (ascii(substr(gg.w, i, 1)) - 44032) / 588)::int
+                             + (((ascii(substr(r.stem, i, 1)) - 44032) % 588) / 28 <> ((ascii(substr(gg.w, i, 1)) - 44032) % 588) / 28)::int
+                             + ((ascii(substr(r.stem, i, 1)) - 44032) % 28 <> (ascii(substr(gg.w, i, 1)) - 44032) % 28)::int = 1)
+           from generate_series(1, length(r.stem)) i
+           where substr(r.stem, i, 1) <> substr(gg.w, i, 1))
+    order by gg.n desc
+    limit 1
+  ) g
+),
+typo as (
+  select mt.id, mt.tok, mt.stem, x.good, x.n
+  from mytok mt join fix x on x.stem = mt.stem
+),
+ty as (
+  select id, jsonb_agg(jsonb_build_object('word', tok, 'suggest', overlay(tok placing good from 1 for length(stem)), 'n', n) order by tok) as typos
+  from typo group by id
+)
+select jsonb_build_object(
+  'from', (select d_from from prm),
+  'total', (select count(*) from mine),
+  'findings', coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', m.id, 'inspected_on', m.inspected_on, 'store_name', m.store_name, 'store_code', m.store_code,
+      'grade', m.grade, 'major', m.major, 'mid', m.mid, 'item', m.item, 'item_no', m.item_no, 'comment', m.comment,
+      'check', case when f.id is null then null else jsonb_build_object(
+        'total', f.total, 'major', f.major, 'item_no', f.item_no, 'mid', e.mid, 'item', e.item,
+        'n', f.top_n, 'my_n', f.my_n, 'examples', coalesce(e.examples, '[]'::jsonb)) end,
+      'typos', coalesce(t.typos, '[]'::jsonb)
+    ) order by (f.id is not null or t.id is not null) desc, m.inspected_on desc, m.major, m.item_no nulls first, m.id)
+    from mine m
+    left join flag f on f.id = m.id
+    left join ex e on e.id = m.id
+    left join ty t on t.id = m.id
+  ), '[]'::jsonb)
+);
+$$;
+
+revoke all on function public.hyg_my_check(text, integer) from public, anon;
+grant execute on function public.hyg_my_check(text, integer) to authenticated;
