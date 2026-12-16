@@ -380,10 +380,28 @@
     return a.url ? [{ label: '열기', url: a.url }] : [];
   }
 
+  /** 워크스페이스 안 주소(같은 사이트, 같은 폴더 아래)인지 — 예: search/ */
+  function isInApp(url) {
+    try {
+      const u = new URL(url, location.href);
+      const base = new URL('./', location.href);
+      return u.origin === base.origin && u.pathname.startsWith(base.pathname);
+    } catch (e) { return false; }
+  }
+
+  /** 워크스페이스 안 주소는 같은 화면에서 열기(홈 화면 앱에서 사파리로 튀어나가지 않게). 실행 기록은 잠깐 기다렸다 이동 */
+  function openInApp(e, a, url) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) { recordOpen(a); return; }   // 새 탭으로 열기 등은 그대로
+    e.preventDefault();
+    Promise.race([recordOpen(a), new Promise((r) => setTimeout(r, 800))]).then(() => location.assign(url));
+  }
+
   function appCard(a, draggable) {
     const links = cardLinks(a);
-    const linkBtn = (l, text) => h('a', { class: 'btn btn-primary open-btn', href: l.url, target: '_blank', rel: 'noopener noreferrer',
-      title: l.url, onclick: () => recordOpen(a) }, h('span', { text }), icon('external-link'));
+    const linkBtn = (l, text) => isInApp(l.url)
+      ? h('a', { class: 'btn btn-primary open-btn', href: l.url, title: l.url, onclick: (e) => openInApp(e, a, l.url) }, h('span', { text }), icon('arrow-right'))
+      : h('a', { class: 'btn btn-primary open-btn', href: l.url, target: '_blank', rel: 'noopener noreferrer',
+        title: l.url, onclick: () => recordOpen(a) }, h('span', { text }), icon('external-link'));
     let openBtn;
     if (links.length >= 2) openBtn = h('div', { class: 'link-btns' }, links.map((l) => linkBtn(l, l.label)));
     else if (links.length === 1) openBtn = linkBtn(links[0], '열기');
