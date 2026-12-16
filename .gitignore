@@ -4,3 +4,9 @@ my-workspace-*.json
 .env*
 node_modules/
 .DS_Store
+
+# 회사 점검 자료·로그는 올리지 않음 (지적 이력 검색)
+*.xlsx
+*.xls
+*.csv
+logs/

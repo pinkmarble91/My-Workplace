@@ -40,6 +40,8 @@ my-workspace/
 ├── js/store.js             # 데이터 계층 (SupabaseStore / DemoStore)
 ├── js/app.js               # 화면 동작 (렌더링, 등록/수정/삭제, 드래그, 백업 …)
 ├── supabase/schema.sql     # DB 테이블 · RLS 정책 · 트리거 (SQL Editor 에서 1회 실행)
+├── supabase/hygiene.sql    # 지적 이력 검색용 표 · RLS (기록용)
+├── search/                 # 위생점검 지적 이력 검색 (아래 '9. 지적 이력 검색')
 ├── favicon.svg, manifest.webmanifest
 ├── .nojekyll               # GitHub Pages 가 파일을 그대로 서비스하도록
 └── README.md
@@ -241,3 +243,17 @@ Supabase 무료 플랜은 **7일간 활동이 없으면 프로젝트가 일시 �
 | 로그인은 되는데 목록 저장 실패 | `schema.sql` 을 실행했는지, RLS 정책이 있는지 |
 | 다른 기기에 바로 반영 안 됨 | 탭을 다시 열면 새로고침됨. Database > Publications 에서 `supabase_realtime` 에 apps/categories 포함 여부 |
 | 연결 정보를 잘못 입력함 | 브라우저 개발자도구 > Application > Local Storage 에서 `mw-config` 삭제 후 새로고침 |
+
+---
+
+## 9. 지적 이력 검색 (`search/`)
+
+주소: `https://pinkmarble91.github.io/My-Workplace/search/` — 점검 때 같은 문제를 팀원들이 **어느 항목에 어떤 말로** 적었는지 찾아 복사하는 개인용 화면.
+
+- 워크스페이스와 **같은 로그인**(같은 Supabase · `mw-auth`)을 씀. 로그인 안 했으면 "워크스페이스에서 로그인" 안내.
+- 자료: Supabase 표 `hyg_findings`(지적) · `hyg_checklist_items`(점검표 번호표 69개) · `hyg_sync`(최종 업데이트) · 보기 `hyg_inspectors`.
+  **RLS로 내 계정만 읽기**, 로그아웃·다른 계정은 0건, 화면에서는 쓰기 없음. 구조는 `supabase/hygiene.sql`.
+- 검색: 띄어쓰기 무시 · 부분 일치 · 여러 단어는 모두 포함(AND), 300ms 뒤 자동 검색. 필터 기간(기본 2년) · 점검자 · 항목.
+- 결과: 지적 내용(검색어 노란색) / 항목 · 점검자 · 날짜 · 점포, [복사] · [자세히](같은 점검의 다른 지적 포함), 50건씩 더 보기.
+- 테마는 워크스페이스 설정(라이트/다크/시스템)을 따름.
+- 자료 수집(회사 PC 엣지 확장 프로그램 → Supabase)은 별도 단계. **점검 엑셀·자료·로그는 저장소에 올리지 않음**(`.gitignore`).

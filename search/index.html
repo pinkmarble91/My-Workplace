@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#F5F6F9" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>지적 이력 검색</title>
+  <link rel="icon" href="../icons/favicon-64.png?v=10" type="image/png" />
+  <link rel="apple-touch-icon" href="../icons/icon-180.png?v=10" />
+  <script src="theme.js?v=1"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="../css/styles.css?v=10" />
+  <link rel="stylesheet" href="search.css?v=1" />
+</head>
+<body class="s-body">
+  <header class="s-top">
+    <div class="s-top-row">
+      <a class="s-back" href="../" aria-label="워크스페이스로 돌아가기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>워크스페이스</span>
+      </a>
+      <h1 class="s-title">지적 이력 검색</h1>
+      <span class="s-updated" id="s-updated"></span>
+    </div>
+
+    <div class="s-controls" id="s-controls" hidden>
+      <div class="s-search">
+        <svg class="s-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="s-q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               placeholder="지적 내용 검색 (예: 냉동고 성에)" aria-label="지적 내용 검색" />
+        <button type="button" class="s-clear" id="s-clear" aria-label="검색어 지우기" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="s-chips" role="group" aria-label="필터">
+        <button type="button" class="s-chip" id="chip-period" data-sheet="period"><span class="s-chip-k">기간</span><span class="s-chip-v" id="chip-period-v">2년</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="s-chip" id="chip-inspector" data-sheet="inspector"><span class="s-chip-k">점검자</span><span class="s-chip-v" id="chip-inspector-v">전체</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="s-chip" id="chip-item" data-sheet="item"><span class="s-chip-k">항목</span><span class="s-chip-v" id="chip-item-v">전체</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="s-main">
+    <!-- 로딩 -->
+    <div class="s-state" id="s-boot"><div class="spinner"></div></div>
+
+    <!-- 로그인 필요 -->
+    <section class="s-state" id="s-login" hidden>
+      <p class="s-state-title">로그인이 필요해요</p>
+      <p class="muted">워크스페이스에서 로그인한 뒤 다시 열어 주세요.</p>
+      <a class="btn btn-primary s-state-btn" href="../">워크스페이스에서 로그인</a>
+    </section>
+
+    <!-- 권한 없음 -->
+    <section class="s-state" id="s-denied" hidden>
+      <p class="s-state-title">이 계정으로는 볼 수 없어요</p>
+      <p class="muted">지적 이력은 등록된 계정에서만 보여요.</p>
+      <a class="btn btn-ghost s-state-btn" href="../">워크스페이스로</a>
+    </section>
+
+    <!-- 결과 -->
+    <section id="s-app" hidden>
+      <p class="s-count" id="s-count" aria-live="polite"></p>
+      <ul class="s-list" id="s-list"></ul>
+      <div class="s-foot" id="s-foot"></div>
+    </section>
+  </main>
+
+  <!-- 필터 선택 창 -->
+  <div class="s-sheet-back" id="s-sheet-back" hidden></div>
+  <div class="s-sheet" id="s-sheet" role="dialog" aria-modal="true" aria-labelledby="s-sheet-title" hidden>
+    <div class="s-sheet-head">
+      <p class="s-sheet-title" id="s-sheet-title"></p>
+      <button type="button" class="s-sheet-close" id="s-sheet-close" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="s-sheet-body" id="s-sheet-body"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="../js/config.js?v=10"></script>
+  <script src="search.js?v=1"></script>
+</body>
+</html>
