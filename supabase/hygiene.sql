@@ -297,16 +297,23 @@ grant execute on function public.hyg_import(text, text, integer, integer, text, 
 -- 내 점검 확인 (6단계)
 -- =====================================================================
 -- 내 점검 확인: 내 지적을 다른 점검자의 비슷한 지적과 비교(항목) + 오타 의심 낱말
---  - SECURITY INVOKER: 로그인한 본인(RLS)만 읽음. 쓰기 없음.
+--  - SECURITY DEFINER + 첫 줄에서 주인 계정(표 RLS와 같은 uid)인지 확인. 쓰기 없음.
+--    (INVOKER로 두면 RLS 때문에 비슷한 문장 찾기가 색인을 못 타서 2주에 27초 → 시간 초과)
 --  - 항목: 비슷한 문장(pg_trgm) 상위 30건의 항목을 비슷한 정도로 가중 → 내 항목 비중 ≤ 20% 이고 다른 한 항목이 ≥ 50% 이면 '확인 필요'
 --  - 오타: 전체 지적에서 2번 이하 나온 낱말(조사 뗌)이, 20번 이상·30배 이상 나온 같은 길이 낱말과 글자 1개(그 글자 안 자모 1개)만 다르면 의심
 create or replace function public.hyg_my_check(p_inspector text, p_days integer default 14)
 returns jsonb
-language sql
+language plpgsql
 stable
-security invoker
+security definer
 set search_path = ''
 as $$
+declare
+  v_out jsonb;
+begin
+  if (select auth.uid()) is distinct from '5286630e-3bb0-4331-8d6d-173d82e0ec15'::uuid then
+    raise exception '권한 없음' using errcode = '42501';
+  end if;
 with
 prm as (
   select btrim(coalesce(p_inspector, '')) as who,
@@ -423,7 +430,10 @@ select jsonb_build_object(
     left join ex e on e.id = m.id
     left join ty t on t.id = m.id
   ), '[]'::jsonb)
-);
+)
+  into v_out;
+  return v_out;
+end;
 $$;
 
 revoke all on function public.hyg_my_check(text, integer) from public, anon;
