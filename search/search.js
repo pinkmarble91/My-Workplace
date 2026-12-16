@@ -17,6 +17,7 @@
     { k: 'all', label: '전체', months: 0 },
   ];
   const DEFAULT_PERIOD = '2y';
+  const STALE_HOURS = 24;        // 평일 이만큼 새 자료가 없으면 경고
   const MAJORS = ['중대법규', '기타법규', '위생관리'];
   const MAJOR_SHORT = { 중대법규: '중대', 기타법규: '기타', 위생관리: '위생' };
   const SPACE = /[\s 　​]/;          // DB search_text 와 같은 기준
@@ -181,7 +182,7 @@
     $('#s-denied').hidden = which !== 'denied';
     $('#s-app').hidden = which !== 'app';
     $('#s-controls').hidden = which !== 'app';
-    if (which !== 'app') $('#s-updated').textContent = '';
+    if (which !== 'app') { $('#s-updated').textContent = ''; $('#s-alert').hidden = true; }
   }
   function fatal(msg) {
     show('denied');
@@ -220,13 +221,62 @@
     runSearch(true);
   }
 
+  // 주말(토·일, 한국 시각)을 뺀 지난 시간(시) — 회사 PC는 평일에만 켜짐
+  function weekdayHoursSince(iso, now) {
+    const KST = 9 * 3600e3, DAY = 86400e3;
+    let t = new Date(iso).getTime() + KST;
+    const end = now + KST;
+    let sum = 0;
+    if (!(t < end)) return 0;
+    while (t < end) {
+      const dayStart = Math.floor(t / DAY) * DAY;
+      const next = Math.min(dayStart + DAY, end);
+      const dow = new Date(dayStart).getUTCDay();
+      if (dow !== 0 && dow !== 6) sum += next - t;
+      t = next;
+    }
+    return sum / 3600e3;
+  }
+
+  // 경고 고르기: 마지막 기록이 실패 > 평일 하루(24시간) 넘게 새 자료 없음
+  function syncAlert(lastOk, last, now) {
+    const okAt = lastOk ? new Date(lastOk.ran_at).getTime() : 0;
+    if (last && last.ok === false && new Date(last.ran_at).getTime() > okAt) {
+      const msg = String(last.message || '').replace(/\s+/g, ' ').trim();
+      return {
+        title: '최근 자동 수집이 실패했어요',
+        lines: [`${fmtStamp(last.ran_at)} · ${msg.length > 120 ? msg.slice(0, 119) + '…' : (msg || '이유 없음')}`,
+          lastOk ? `마지막 성공 ${fmtStamp(lastOk.ran_at)} · 회사 PC 자동 등록 탭을 확인해 주세요` : '회사 PC 자동 등록 탭을 확인해 주세요'],
+      };
+    }
+    if (lastOk && weekdayHoursSince(lastOk.ran_at, now) > STALE_HOURS) {
+      return {
+        title: '자동 수집이 멈춘 것 같아요',
+        lines: [`${fmtStamp(lastOk.ran_at)} 이후 새 자료가 없어요 (주말 빼고 하루 넘음)`,
+          '회사 PC에서 그룹웨어 로그인 · 확장 프로그램(아이콘 !) · 자동 등록 탭을 확인해 주세요'],
+      };
+    }
+    return null;
+  }
+
   async function loadSync() {
     state.syncAt = Date.now();
-    const r = await state.sb.from('hyg_sync').select('ran_at').eq('ok', true).order('ran_at', { ascending: false }).limit(1);
+    const q = () => state.sb.from('hyg_sync').select('ran_at,ok,message').order('ran_at', { ascending: false }).limit(1);
+    const [okR, lastR] = await Promise.all([q().eq('ok', true), q()]);
     const box = $('#s-updated');
+    const alertBox = $('#s-alert');
     box.textContent = '';
-    if (r.error || !r.data.length) { box.append('최종 업데이트', el('br'), '-'); return; }
-    box.append('최종 업데이트', el('br'), fmtStamp(r.data[0].ran_at));
+    box.classList.remove('is-stale');
+    alertBox.replaceChildren();
+    alertBox.hidden = true;
+    if (okR.error) { box.append('최종 업데이트', el('br'), '-'); return; }
+    const lastOk = okR.data[0] || null;
+    box.append('최종 업데이트', el('br'), lastOk ? fmtStamp(lastOk.ran_at) : '-');
+    const a = syncAlert(lastOk, lastR.error ? null : lastR.data[0], Date.now());
+    if (!a) return;
+    box.classList.add('is-stale');
+    alertBox.append(el('p', { class: 's-alert-title', text: a.title }), ...a.lines.map((t) => el('p', { class: 's-alert-text', text: t })));
+    alertBox.hidden = false;
   }
 
   /* ---------------- 검색 ---------------- */
@@ -504,9 +554,9 @@
     $('#s-sheet-close').addEventListener('click', closeSheet);
     $('#s-sheet-back').addEventListener('click', closeSheet);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && state.sb && Date.now() - state.syncAt > 5 * 60 * 1000) loadSync();
-    });
+    const recheck = (gap) => { if (document.visibilityState === 'visible' && state.sb && Date.now() - state.syncAt > gap) loadSync(); };
+    document.addEventListener('visibilitychange', () => recheck(5 * 60 * 1000));
+    setInterval(() => recheck(10 * 60 * 1000), 60 * 1000);   // 켜 둔 채로 있어도 10분마다 다시 확인
     updateChips();
   }
 
