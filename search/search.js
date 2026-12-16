@@ -21,6 +21,9 @@
   const STALE_HOURS = 24;        // 평일 이만큼 새 자료가 없으면 경고
   const MAJORS = ['중대법규', '기타법규', '위생관리'];
   const MAJOR_SHORT = { 중대법규: '중대', 기타법규: '기타', 위생관리: '위생' };
+  const GRADES = [{ k: '', label: '전체' }, { k: 'MA', label: 'MA' }, { k: 'MI', label: 'MI' }, { k: 'CR', label: 'CR(법규)' }];
+  const isMulti = (name) => /,/.test(name || '');
+  const showName = (name) => String(name || '').split(/\s*,\s*/).join(', ');
   const SPACE = /[\s 　​]/;          // DB search_text 와 같은 기준
   const SPACES = /[\s 　​]+/;
   const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -38,7 +41,7 @@
     checklistRows: [],
     inspectors: null,
     q: '', terms: [],
-    period: DEFAULT_PERIOD, inspector: '', item: { major: '', no: 0 },
+    period: DEFAULT_PERIOD, inspector: '', item: { major: '', no: 0 }, grade: '',
     rows: [], total: 0, offset: 0, hasMore: false,
     reqId: 0, others: new Map(), syncAt: 0,
     mode: 'search', sheet: '',
@@ -320,6 +323,7 @@
     if (state.inspector) q = q.eq('inspector', state.inspector);
     if (state.item.major) q = q.eq('major', state.item.major);
     if (state.item.no) q = q.eq('item_no', state.item.no);
+    if (state.grade) q = q.eq('grade', state.grade);
     for (const t of state.terms) q = q.ilike('search_text', `%${likeEsc(t)}%`);
     return q.order('inspected_on', { ascending: false })
       .order('inspection_key', { ascending: true })
@@ -387,8 +391,9 @@
     const cmt = el('p', { class: 's-cmt' }); cmt.append(highlight(r.comment, state.terms));
     const dot = () => el('span', { class: 's-dot', 'aria-hidden': 'true' }, '·');
     const meta = el('p', { class: 's-meta' },
+      r.grade === 'MA' || r.grade === 'MI' ? el('span', { class: `s-grade g-${r.grade}` }, r.grade) : null,
       el('span', { class: 's-item' }, itemLabel(r)), dot(),
-      r.inspector, dot(), fmtShort(r.inspected_on), dot(), r.store_name);
+      showName(r.inspector), dot(), fmtShort(r.inspected_on), dot(), r.store_name);
 
     const copyBtn = el('button', { type: 'button', class: 's-btn s-copy', 'aria-label': '지적 내용 복사' }, svg(ICON.copy), el('span', null, '복사'));
     let timer = 0;
@@ -421,7 +426,7 @@
     const d = (r.detail && typeof r.detail === 'object') ? r.detail : {};
     row('날짜', fmtLong(r.inspected_on));
     row('점포', r.store_code ? `${r.store_name} (${r.store_code})` : r.store_name);
-    row('점검자', r.inspector);
+    row('점검자', showName(r.inspector));
     row('유형', [r.grade, d['위반유형']].filter(Boolean).join(' · '));
     row('항목', itemPath(r), 's-path');
     const full = el('dd'); full.append(highlight(r.comment, state.terms));
@@ -601,7 +606,7 @@
     const paint = () => cmt.replaceChildren(markWords(f.comment, liveTypos(f).map((t) => t.word)));
     paint();
     const dot = () => el('span', { class: 's-dot', 'aria-hidden': 'true' }, '·');
-    li.append(cmt, el('p', { class: 's-meta' }, el('span', { class: 's-item' }, itemLabel(f)), dot(), fmtShort(f.inspected_on), dot(), f.store_name));
+    li.append(cmt, el('p', { class: 's-meta' }, f.grade === 'MA' || f.grade === 'MI' ? el('span', { class: `s-grade g-${f.grade}` }, f.grade) : null, el('span', { class: 's-item' }, itemLabel(f)), dot(), fmtShort(f.inspected_on), dot(), f.store_name));
 
     const c = f.check;
     if (c) {
@@ -614,7 +619,7 @@
         exBtn.setAttribute('aria-expanded', String(open));
         exBtn.textContent = open ? '접기' : '비슷한 지적 보기';
         if (open && !ex.childElementCount) {
-          for (const e of (c.examples || [])) ex.append(el('li', null, e.comment, el('span', { class: 's-ex-m' }, `${e.inspector} · ${fmtShort(e.inspected_on)}`)));
+          for (const e of (c.examples || [])) ex.append(el('li', null, e.comment, el('span', { class: 's-ex-m' }, `${showName(e.inspector)} · ${fmtShort(e.inspected_on)}`)));
           if (!ex.childElementCount) ex.append(el('li', { class: 'muted' }, '없음'));
         }
       });
@@ -652,7 +657,7 @@
   // 지적 검색으로 가서 그 항목의 지적을 봄
   function goItem(major, no) {
     state.item = { major, no: no || 0 };
-    state.inspector = '';
+    state.inspector = ''; state.grade = '';
     state.q = ''; state.terms = [];
     $('#s-q').value = ''; $('#s-clear').hidden = true;
     updateChips();
@@ -667,12 +672,13 @@
     const body = $('#s-sheet-body');
     body.replaceChildren();
     state.sheet = kind;
-    $('#s-sheet-title').textContent = { period: '기간', inspector: '점검자', item: '항목', me: '나는 누구? (점검자)', days: '확인할 기간' }[kind];
+    $('#s-sheet-title').textContent = { period: '기간', inspector: '점검자', multi: '복수 점검자 (합동 점검)', item: '항목', me: '나는 누구? (점검자)', days: '확인할 기간' }[kind];
     $('#s-sheet-back').hidden = false;
     $('#s-sheet').hidden = false;
     document.body.style.overflow = 'hidden';
     if (kind === 'period') fillPeriod(body);
-    else if (kind === 'inspector') fillInspector(body, state.inspector, (name) => { state.inspector = name; afterFilter(); }, true);
+    else if (kind === 'inspector') fillInspector(body, isMulti(state.inspector) ? '' : state.inspector, pickInspector, true, false);
+    else if (kind === 'multi') fillInspector(body, isMulti(state.inspector) ? state.inspector : '', pickInspector, true, true);
     else if (kind === 'me') fillInspector(body, state.me, pickMe, false);
     else if (kind === 'days') fillDays(body);
     else fillItem(body);
@@ -698,7 +704,13 @@
     }
   }
 
-  async function fillInspector(body, current, onPick, withAll) {
+  // 점검자·복수 점검자는 같은 칸(inspector)을 거름 → 하나를 고르면 다른 쪽은 풀림
+  function pickInspector(name) {
+    if (name || isMulti(state.inspector) === (state.sheet === 'multi')) state.inspector = name;
+    afterFilter();
+  }
+
+  async function fillInspector(body, current, onPick, withAll, multi) {
     const kind = state.sheet;
     const pick = (name) => () => onPick(name);
     if (withAll) body.append(opt(el('span', { class: 's-opt-t' }, '전체'), !current, pick('')));
@@ -712,16 +724,15 @@
       state.inspectors = res.data.sort((a, b) => a.inspector.localeCompare(b.inspector, 'ko'));
     }
     if ($('#s-sheet').hidden || state.sheet !== kind) return;
-    const names = state.inspectors;
+    const names = state.inspectors.filter((it) => isMulti(it.inspector) === !!multi);
     const box = el('div');
+    const row = (it) => opt([el('span', { class: 's-opt-t' }, showName(it.inspector)), el('span', { class: 's-opt-n' }, `${it.findings.toLocaleString('ko-KR')}건`)],
+      current === it.inspector, pick(it.inspector));
     const draw = (f) => {
       box.replaceChildren();
       const ff = f.replace(SPACES, '').toLowerCase();
-      for (const it of names) {
-        if (ff && !it.inspector.replace(SPACES, '').toLowerCase().includes(ff)) continue;
-        box.append(opt([el('span', { class: 's-opt-t' }, it.inspector), el('span', { class: 's-opt-n' }, `${it.findings.toLocaleString('ko-KR')}건`)],
-          current === it.inspector, pick(it.inspector)));
-      }
+      const hit = (it) => !ff || it.inspector.replace(SPACES, '').toLowerCase().includes(ff);
+      for (const it of names) if (hit(it)) box.append(row(it));
       if (!box.childElementCount) box.append(el('p', { class: 's-empty' }, '없어요'));
     };
     if (names.length > 12) {
@@ -737,8 +748,22 @@
 
   function fillItem(body) {
     const pick = (major, no) => () => { state.item = { major, no }; afterFilter(); };
-    body.append(opt(el('span', { class: 's-opt-t' }, '전체'), !state.item.major, pick('', 0)));
+    // 등급(MA/MI/CR): 고르면 창은 그대로, 결과는 뒤에서 바로 바뀜
+    const seg = el('div', { class: 's-seg', role: 'group', 'aria-label': '등급' }, el('span', { class: 's-seg-k' }, '등급'));
+    for (const g of GRADES) {
+      seg.append(el('button', { type: 'button', class: 's-seg-b', 'aria-pressed': String(state.grade === g.k), onclick: () => {
+        if (state.grade === g.k) return;
+        state.grade = g.k;
+        // 등급과 안 맞는 항목을 골라 둔 상태면 항목은 풂
+        if (state.item.major && !gradeFits(state.item.major)) state.item = { major: '', no: 0 };
+        updateChips(); runSearch(true);
+        const keep = body.scrollTop; body.replaceChildren(); fillItem(body); body.scrollTop = keep;
+      } }, g.label));
+    }
+    body.append(seg);
+    body.append(opt(el('span', { class: 's-opt-t' }, state.grade ? `${state.grade} 항목 전체` : '전체'), !state.item.major, pick('', 0)));
     for (const major of MAJORS) {
+      if (!gradeFits(major)) continue;
       body.append(opt(el('span', { class: 's-opt-t' }, `${major} 전체`), state.item.major === major && !state.item.no, pick(major, 0), 's-major'));
       let mid = null;
       for (const r of state.checklistRows) {
@@ -750,6 +775,8 @@
     }
   }
 
+  const gradeFits = (major) => !state.grade || (state.grade === 'CR' ? major !== '위생관리' : major === '위생관리');
+
   function afterFilter() {
     closeSheet();
     updateChips();
@@ -760,13 +787,17 @@
     const p = PERIODS.find((x) => x.k === state.period);
     $('#chip-period-v').textContent = p ? p.label : '';
     $('#chip-period').classList.toggle('on', state.period !== DEFAULT_PERIOD);
-    $('#chip-inspector-v').textContent = state.inspector || '전체';
-    $('#chip-inspector').classList.toggle('on', !!state.inspector);
+    const multi = isMulti(state.inspector);
+    $('#chip-inspector-v').textContent = (!multi && state.inspector) || '전체';
+    $('#chip-inspector').classList.toggle('on', !!state.inspector && !multi);
+    $('#chip-multi-v').textContent = multi ? showName(state.inspector) : '전체';
+    $('#chip-multi').classList.toggle('on', multi);
     let label = '전체';
     if (state.item.major && !state.item.no) label = state.item.major;
     else if (state.item.major) label = itemLabel({ major: state.item.major, item_no: state.item.no });
+    if (state.grade) label = state.item.major ? `${state.grade} · ${label}` : state.grade;
     $('#chip-item-v').textContent = label;
-    $('#chip-item').classList.toggle('on', !!state.item.major);
+    $('#chip-item').classList.toggle('on', !!state.item.major || !!state.grade);
   }
 
   /* ---------------- 입력 연결 ---------------- */
