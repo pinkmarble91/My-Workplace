@@ -49,10 +49,13 @@
   padding: 0 8px 0 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface);
   font-size: 14px; color: var(--text-2); white-space: nowrap;
 }
-#s-controls .s-chips { flex-wrap: wrap; }
+/* 칩 두 줄: 기간·브랜드·점검자 / 복수·항목 — 줄마다 넘치면 값이 … 로 줄어듦 */
+.s-chips-2 { margin-top: 6px; }
 #chip-period { flex-shrink: 0; }
-#chip-inspector, #chip-multi { flex-shrink: 1; }
-#chip-item { flex: 1 1 100%; }           /* 항목은 이름이 길어 둘째 줄 한 줄 전체 */
+#chip-brand, #chip-inspector { flex-shrink: 1; }
+#chip-brand.on .s-chip-k, #chip-inspector.on .s-chip-k { display: none; }   /* 고르면 값만(좁은 화면에서 안 잘리게) */
+#chip-multi { flex: 0 1 auto; }
+#chip-item { flex: 1 1 auto; }
 #chip-item svg { margin-left: auto; }
 .s-chip svg { width: 16px; height: 16px; color: var(--text-3); }
 .s-chip-k { font-weight: 500; flex-shrink: 0; }

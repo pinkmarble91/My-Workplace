@@ -13,7 +13,7 @@
   <script src="theme.js?v=1"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="../css/styles.css?v=10" />
-  <link rel="stylesheet" href="search.css?v=4" />
+  <link rel="stylesheet" href="search.css?v=5" />
 </head>
 <body class="s-body">
   <header class="s-top">
@@ -46,7 +46,10 @@
       </div>
       <div class="s-chips" role="group" aria-label="필터">
         <button type="button" class="s-chip" id="chip-period" data-sheet="period"><span class="s-chip-k">기간</span><span class="s-chip-v" id="chip-period-v">2년</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="s-chip" id="chip-brand" data-sheet="brand"><span class="s-chip-k">브랜드</span><span class="s-chip-v" id="chip-brand-v">전체</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <button type="button" class="s-chip" id="chip-inspector" data-sheet="inspector"><span class="s-chip-k">점검자</span><span class="s-chip-v" id="chip-inspector-v">전체</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+      <div class="s-chips s-chips-2" role="group" aria-label="필터 2">
         <button type="button" class="s-chip" id="chip-multi" data-sheet="multi"><span class="s-chip-k">복수</span><span class="s-chip-v" id="chip-multi-v">전체</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <button type="button" class="s-chip" id="chip-item" data-sheet="item"><span class="s-chip-k">항목</span><span class="s-chip-v" id="chip-item-v">전체</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>
@@ -102,6 +105,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="../js/config.js?v=10"></script>
-  <script src="search.js?v=4"></script>
+  <script src="search.js?v=5"></script>
 </body>
 </html>

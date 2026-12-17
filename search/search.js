@@ -9,7 +9,7 @@
   'use strict';
 
   const PAGE = 50;
-  const COLS = 'id,inspection_key,inspected_on,inspector,store_code,store_name,major,grade,mid,item,item_no,comment,detail';
+  const COLS = 'id,inspection_key,inspected_on,inspector,store_code,store_name,brand,major,grade,mid,item,item_no,comment,detail';
   const PERIODS = [
     { k: '3m', label: '3개월', months: 3 },
     { k: '6m', label: '6개월', months: 6 },
@@ -39,9 +39,9 @@
     sb: null,
     checklist: new Map(),   // 'major|no' → {mid,title}
     checklistRows: [],
-    inspectors: null,
+    inspectors: null, brands: null,
     q: '', terms: [],
-    period: DEFAULT_PERIOD, inspector: '', item: { major: '', no: 0 }, grade: '',
+    period: DEFAULT_PERIOD, brand: '', inspector: '', item: { major: '', no: 0 }, grade: '',
     rows: [], total: 0, offset: 0, hasMore: false,
     reqId: 0, others: new Map(), syncAt: 0,
     mode: 'search', sheet: '',
@@ -320,6 +320,7 @@
     let q = state.sb.from('hyg_findings').select(COLS, withCount ? { count: 'exact' } : {});
     const from = periodFrom(state.period);
     if (from) q = q.gte('inspected_on', from);
+    if (state.brand) q = q.eq('brand', state.brand);
     if (state.inspector) q = q.eq('inspector', state.inspector);
     if (state.item.major) q = q.eq('major', state.item.major);
     if (state.item.no) q = q.eq('item_no', state.item.no);
@@ -426,6 +427,7 @@
     const d = (r.detail && typeof r.detail === 'object') ? r.detail : {};
     row('날짜', fmtLong(r.inspected_on));
     row('점포', r.store_code ? `${r.store_name} (${r.store_code})` : r.store_name);
+    row('브랜드', r.brand);
     row('점검자', showName(r.inspector));
     row('유형', [r.grade, d['위반유형']].filter(Boolean).join(' · '));
     row('항목', itemPath(r), 's-path');
@@ -657,7 +659,7 @@
   // 지적 검색으로 가서 그 항목의 지적을 봄
   function goItem(major, no) {
     state.item = { major, no: no || 0 };
-    state.inspector = ''; state.grade = '';
+    state.inspector = ''; state.grade = ''; state.brand = '';
     state.q = ''; state.terms = [];
     $('#s-q').value = ''; $('#s-clear').hidden = true;
     updateChips();
@@ -672,11 +674,12 @@
     const body = $('#s-sheet-body');
     body.replaceChildren();
     state.sheet = kind;
-    $('#s-sheet-title').textContent = { period: '기간', inspector: '점검자', multi: '복수 점검자 (합동 점검)', item: '항목', me: '나는 누구? (점검자)', days: '확인할 기간' }[kind];
+    $('#s-sheet-title').textContent = { period: '기간', brand: '브랜드', inspector: '점검자', multi: '복수 점검자 (합동 점검)', item: '항목', me: '나는 누구? (점검자)', days: '확인할 기간' }[kind];
     $('#s-sheet-back').hidden = false;
     $('#s-sheet').hidden = false;
     document.body.style.overflow = 'hidden';
     if (kind === 'period') fillPeriod(body);
+    else if (kind === 'brand') fillBrand(body);
     else if (kind === 'inspector') fillInspector(body, isMulti(state.inspector) ? '' : state.inspector, pickInspector, true, false);
     else if (kind === 'multi') fillInspector(body, isMulti(state.inspector) ? state.inspector : '', pickInspector, true, true);
     else if (kind === 'me') fillInspector(body, state.me, pickMe, false);
@@ -701,6 +704,25 @@
     for (const p of PERIODS) {
       body.append(opt([el('span', { class: 's-opt-t' }, p.k === 'all' ? '전체 기간' : `최근 ${p.label}`), p.k === DEFAULT_PERIOD ? el('span', { class: 's-opt-n' }, '기본') : null],
         state.period === p.k, () => { state.period = p.k; afterFilter(); }));
+    }
+  }
+
+  async function fillBrand(body) {
+    const pick = (b) => () => { state.brand = b; afterFilter(); };
+    body.append(opt(el('span', { class: 's-opt-t' }, '전체'), !state.brand, pick('')));
+    if (!state.brands) {
+      const wait = el('div', { class: 's-loading' }, el('div', { class: 'spinner' }));
+      body.append(wait);
+      const res = await state.sb.from('hyg_brands').select('brand,findings');
+      wait.remove();
+      if (res.error) { body.append(el('p', { class: 's-error' }, '불러오지 못했어요')); return; }
+      state.brands = res.data.sort((a, b) => b.findings - a.findings || a.brand.localeCompare(b.brand, 'ko'));
+    }
+    if ($('#s-sheet').hidden || state.sheet !== 'brand') return;
+    if (!state.brands.length) { body.append(el('p', { class: 's-grp' }, '아직 브랜드 자료가 없어요. 회사 PC에서 점검 결과를 다시 받으면 채워져요.')); return; }
+    for (const it of state.brands) {
+      body.append(opt([el('span', { class: 's-opt-t' }, it.brand), el('span', { class: 's-opt-n' }, `${it.findings.toLocaleString('ko-KR')}건`)],
+        state.brand === it.brand, pick(it.brand)));
     }
   }
 
@@ -787,6 +809,8 @@
     const p = PERIODS.find((x) => x.k === state.period);
     $('#chip-period-v').textContent = p ? p.label : '';
     $('#chip-period').classList.toggle('on', state.period !== DEFAULT_PERIOD);
+    $('#chip-brand-v').textContent = state.brand || '전체';
+    $('#chip-brand').classList.toggle('on', !!state.brand);
     const multi = isMulti(state.inspector);
     $('#chip-inspector-v').textContent = (!multi && state.inspector) || '전체';
     $('#chip-inspector').classList.toggle('on', !!state.inspector && !multi);

@@ -122,6 +122,7 @@ declare
   v_inspector text;
   v_store_code text;
   v_store_name text;
+  v_brand text;
   v_checklist text;
   v_findings jsonb;
   v_ids text[];
@@ -175,6 +176,7 @@ begin
     v_inspector := left(coalesce(v_ins ->> 'inspector', ''), 60);
     v_store_code := nullif(left(coalesce(v_ins ->> 'store_code', ''), 20), '');
     v_store_name := left(coalesce(v_ins ->> 'store_name', ''), 100);
+    v_brand := nullif(btrim(left(coalesce(v_ins ->> 'brand', ''), 40)), '');   -- 없으면(예전 자동 등록 탭) 저장된 값 유지
     v_checklist := nullif(left(coalesce(v_ins ->> 'checklist', ''), 200), '');
     v_findings := coalesce(v_ins -> 'findings', '[]'::jsonb);
     if jsonb_typeof(v_findings) <> 'array' or jsonb_array_length(v_findings) > 300 then
@@ -236,8 +238,8 @@ begin
     ),
     up as (
       insert into public.hyg_findings as h
-        (id, inspection_key, inspected_on, inspector, store_code, store_name, checklist, major, grade, mid, item, item_no, comment, detail)
-      select m.id, v_key, v_date, v_inspector, v_store_code, v_store_name, v_checklist,
+        (id, inspection_key, inspected_on, inspector, store_code, store_name, brand, checklist, major, grade, mid, item, item_no, comment, detail)
+      select m.id, v_key, v_date, v_inspector, v_store_code, v_store_name, v_brand, v_checklist,
              m.major, m.grade, m.mid, m.item, m.item_no, m.comment, m.detail
       from mapped m
       on conflict (id) do update set
@@ -246,6 +248,7 @@ begin
         inspector = excluded.inspector,
         store_code = excluded.store_code,
         store_name = excluded.store_name,
+        brand = coalesce(excluded.brand, h.brand),
         checklist = excluded.checklist,
         major = excluded.major,
         grade = excluded.grade,
@@ -255,10 +258,10 @@ begin
         comment = excluded.comment,
         detail = excluded.detail,
         updated_at = now()
-      where (h.inspection_key, h.inspected_on, h.inspector, h.store_code, h.store_name, h.checklist,
+      where (h.inspection_key, h.inspected_on, h.inspector, h.store_code, h.store_name, h.brand, h.checklist,
              h.major, h.grade, h.mid, h.item, h.item_no, h.comment, h.detail)
         is distinct from
-            (excluded.inspection_key, excluded.inspected_on, excluded.inspector, excluded.store_code, excluded.store_name, excluded.checklist,
+            (excluded.inspection_key, excluded.inspected_on, excluded.inspector, excluded.store_code, excluded.store_name, coalesce(excluded.brand, h.brand), excluded.checklist,
              excluded.major, excluded.grade, excluded.mid, excluded.item, excluded.item_no, excluded.comment, excluded.detail)
       returning (xmax = 0) as inserted
     )
@@ -438,3 +441,17 @@ $$;
 
 revoke all on function public.hyg_my_check(text, integer) from public, anon;
 grant execute on function public.hyg_my_check(text, integer) to authenticated;
+
+
+-- =====================================================================
+-- 브랜드 칸 (2026-12-17, 마이그레이션 hygiene_brand) — hyg_import도 brand를 받도록 바뀜(없으면 저장된 값 유지)
+-- =====================================================================
+alter table public.hyg_findings add column if not exists brand text;
+create index if not exists hyg_findings_brand_on_idx on public.hyg_findings (brand, inspected_on desc);
+create or replace view public.hyg_brands with (security_invoker = on) as
+  select brand, count(*)::integer as findings
+  from public.hyg_findings
+  where brand is not null
+  group by brand;
+revoke all on public.hyg_brands from anon, authenticated;
+grant select on public.hyg_brands to authenticated;
