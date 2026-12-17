@@ -304,6 +304,8 @@ grant execute on function public.hyg_import(text, text, integer, integer, text, 
 --    (INVOKER로 두면 RLS 때문에 비슷한 문장 찾기가 색인을 못 타서 2주에 27초 → 시간 초과)
 --  - 항목: 비슷한 문장(pg_trgm) 상위 30건의 항목을 비슷한 정도로 가중 → 내 항목 비중 ≤ 20% 이고 다른 한 항목이 ≥ 50% 이면 '확인 필요'
 --  - 오타: 전체 지적에서 2번 이하 나온 낱말(조사 뗌)이, 20번 이상·30배 이상 나온 같은 길이 낱말과 글자 1개(그 글자 안 자모 1개)만 다르면 의심
+--        + 두 글자 조각: 내 낱말 속 2번 이하 나온 두 글자가, 그 두 글자로 시작하는 낱말이 100개 이상·50배 이상인 두 글자와
+--          자모 1개만 다르면 의심(예: 개별표장된 → 개별포장된 — '개별포장된'은 드물고 '포장'은 흔함). 낱말 비교에 걸리면 그쪽 우선.
 create or replace function public.hyg_my_check(p_inspector text, p_days integer default 14)
 returns jsonb
 language plpgsql
@@ -408,12 +410,50 @@ fix as materialized (
     limit 1
   ) g
 ),
-typo as (
-  select mt.id, mt.tok, mt.stem, x.good, x.n
-  from mytok mt join fix x on x.stem = mt.stem
+toks as materialized (            -- 두 글자 비교용: 전체 지적의 낱말(한글만)
+  select t from public.hyg_findings f, regexp_split_to_table(f.comment, '[^가-힣]+') t
+  where length(t) >= 2
+),
+bg as materialized (              -- 두 글자 조각이 나온 횟수
+  select substr(t, i, 2) as b, count(*)::int as n from toks, generate_series(1, length(t) - 1) i group by 1
+),
+bst as materialized (             -- 그 두 글자로 시작하는 낱말 수
+  select left(t, 2) as b, count(*)::int as n from toks group by 1
+),
+mybg as materialized (            -- 내 낱말(3글자 이상)의 드문 두 글자 조각(2번 이하)
+  select distinct mt.id, mt.tok, p.i, substr(mt.tok, p.i, 2) as b, g.n
+  from (select distinct id, tok from mytok where tok ~ '^[가-힣]+$') mt
+  cross join lateral generate_series(1, length(mt.tok) - 1) p(i)
+  join bg g on g.b = substr(mt.tok, p.i, 2) and g.n <= 2
+),
+fix2 as materialized (            -- 글자 1개(자모 1개)만 다르고, 그 두 글자로 시작하는 낱말이 100개 이상·50배 이상
+  select r.id, r.tok, r.i, g.b as good, g.n
+  from mybg r
+  cross join lateral (
+    select s.b, s.n from bst s
+    where s.b <> r.b and s.n >= 100 and s.n >= 50 * r.n
+      and (select count(*) = 1
+                  and bool_and(((ascii(substr(r.b, i, 1)) - 44032) / 588 <> (ascii(substr(s.b, i, 1)) - 44032) / 588)::int
+                             + (((ascii(substr(r.b, i, 1)) - 44032) % 588) / 28 <> ((ascii(substr(s.b, i, 1)) - 44032) % 588) / 28)::int
+                             + ((ascii(substr(r.b, i, 1)) - 44032) % 28 <> (ascii(substr(s.b, i, 1)) - 44032) % 28)::int = 1)
+           from generate_series(1, 2) i
+           where substr(r.b, i, 1) <> substr(s.b, i, 1))
+    order by s.n desc
+    limit 1
+  ) g
+),
+typo as (                         -- 낱말 비교가 우선, 없으면 두 글자 비교(낱말마다 1개)
+  select distinct on (id, tok) id, tok, suggest, n
+  from (
+    select mt.id, mt.tok, overlay(mt.tok placing x.good from 1 for length(mt.stem)) as suggest, x.n, 0 as k, 0 as i
+    from mytok mt join fix x on x.stem = mt.stem
+    union all
+    select id, tok, overlay(tok placing good from i for 2), n, 1, i from fix2
+  ) u
+  order by id, tok, k, n desc, i
 ),
 ty as (
-  select id, jsonb_agg(jsonb_build_object('word', tok, 'suggest', overlay(tok placing good from 1 for length(stem)), 'n', n) order by tok) as typos
+  select id, jsonb_agg(jsonb_build_object('word', tok, 'suggest', suggest, 'n', n) order by tok) as typos
   from typo group by id
 )
 select jsonb_build_object(
