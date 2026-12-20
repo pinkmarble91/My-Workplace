@@ -387,6 +387,12 @@
       el('button', { type: 'button', class: 'btn btn-ghost', onclick: () => runSearch(reset) }, '다시 시도')));
   }
 
+  // 귀책(법규 CR만 엑셀에 있음, 12/20 사용자 요청): '#점주, BM' → '점주, BM'
+  function blameOf(r) {
+    const v = r.detail && typeof r.detail === 'object' ? r.detail['귀책'] : '';
+    return typeof v === 'string' ? v.replace(/#/g, '').trim() : '';
+  }
+
   function card(r) {
     const li = el('li', { class: 's-card', 'data-id': r.id });
     const cmt = el('p', { class: 's-cmt' }); cmt.append(highlight(r.comment, state.terms));
@@ -394,7 +400,8 @@
     const meta = el('p', { class: 's-meta' },
       r.grade === 'MA' || r.grade === 'MI' ? el('span', { class: `s-grade g-${r.grade}` }, r.grade) : null,
       el('span', { class: 's-item' }, itemLabel(r)), dot(),
-      showName(r.inspector), dot(), fmtShort(r.inspected_on), dot(), r.store_name);
+      showName(r.inspector), dot(), fmtShort(r.inspected_on), dot(), r.store_name,
+      ...(blameOf(r) ? [dot(), el('span', { class: 's-blame' }, `귀책 ${blameOf(r)}`)] : []));
 
     const copyBtn = el('button', { type: 'button', class: 's-btn s-copy', 'aria-label': '지적 내용 복사' }, svg(ICON.copy), el('span', null, '복사'));
     let timer = 0;
