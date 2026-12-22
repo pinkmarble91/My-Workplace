@@ -300,7 +300,7 @@
       return r;
     });
     // 12월 내·중·말
-    take(/(\d{1,2})월\s*(내|중|말|안)(?![가-힣])/g, (m) => {
+    take(/(\d{1,2})월\s*(내|말|안)(?![가-힣])/g, (m) => {
       const s = resolveMD(+m[1], 1, base); if (!s) return null;
       return { d: new Date(s.getFullYear(), s.getMonth() + 1, 0) };
     });
@@ -347,10 +347,15 @@
         // 앞 줄이 문장 중간에서 끊겼으면(단, 23~24일 주차비 발생 건 ⏎ 24일 17시 이후에 …) 이어 붙임
         const prev = li > 0 ? lines[li - 1].trim() : '';
         if (prev && !/[.!?다요:)\]]$/.test(prev) && !/^\s*\[/.test(prev) && !/^\d+[.)]?$/.test(prev)) label = `${cleanLine(prev)} ${label}`;
+        // 이 줄이 문장 중간에서 끊겼으면 다음 줄을 이어 붙임(12/22 or 28일 양일간 ⏎ 이뤄질 수 있도록 …)
+        const next = (lines[li + 1] || '').trim();
+        if (next && !/[.!?다요:)\]]$/.test(ln.trim()) && !/^([-*•■□●○※+]|\d+[.)]|[①-⑳])/.test(next) && !datesIn(next, base).length) label = `${label} ${cleanLine(next)}`;
         // 날짜만 있는 짧은 줄(■ 회신기한: 11/27(금) 오전 10시까지)은 앞 줄을 붙여 뜻이 통하게
         const bare = label.replace(/[\d/~().:\s월화수목금토일오전후시분까지일]|회신기한|기한|일시|일자|기간/g, '');
         const short = bare.length < 4;
-        if (short && lines.length <= 3) { label = cleanLine(m.text.replace(/\n+/g, ' ')); whole = true; }
+        const filled = lines.filter((x) => x.trim());
+        if (short && filled.length <= 3) { label = cleanLine(filled.join(' ')); whole = true; }
+        else if (short && cleanLine(ln) === title) label = `${label} ${cleanLine(next)}`.trim();
         else if (short) label = `${title} · ${label}`;
         for (const r of ds) {
           if (!r.every && dayDiff(r.end || r.d, base) < 0) continue;   // 지난 날짜 언급
@@ -359,7 +364,7 @@
           if (seen.has(key) || (r.end && spans.has(span))) continue; seen.add(key); spans.add(span);
           items.push({
             id: `${m.id}:${hash(key)}`, msg: m.id, date: ymd(r.d), end: r.end ? ymd(r.end) : '', every: r.every ?? null,
-            time, kind: kindOfLine(ln), label, title: short || title === label ? '' : title, raw: r.raw,
+            time, kind: kindOfLine(label), label, title: short || title === label ? '' : title, raw: r.raw,
             changedBy: changed.get(m.id) || '', notice: cls === 'notice',
           });
         }
