@@ -1,0 +1,69 @@
+/* =====================================================================
+   팀 공지 — 공용 변수·머리(../css/styles.css, ../search/search.css)와
+   점포 정보 모양(../stores/stores.css) 위에 추가
+   ===================================================================== */
+.nt-link { border: 0; background: none; padding: 0; color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; }
+
+/* ---------- 챙길 일 ---------- */
+.nt-todos { list-style: none; margin: 0; padding: 0; }
+.nt-todo { display: flex; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--border); align-items: flex-start; }
+.nt-todo:first-child { border-top: 0; }
+.nt-todo.urgent { box-shadow: inset 3px 0 0 var(--danger); padding-left: 8px; }
+.nt-check {
+  flex: 0 0 26px; height: 26px; margin-top: 1px; border-radius: 8px; border: 2px solid var(--border);
+  background: var(--surface); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 15px; cursor: pointer;
+}
+.nt-check.on { background: var(--ok); border-color: var(--ok); }
+.nt-todo-main { flex: 1; min-width: 0; cursor: pointer; border-radius: 8px; outline-offset: 2px; }
+.nt-todo-when { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.nt-dday { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); font-size: 12.5px; font-weight: 800; }
+.nt-dday.hot { background: var(--danger-soft); color: var(--danger); }
+.nt-todo-label { margin: 4px 0 0; font-size: 15px; font-weight: 700; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.nt-todo.done .nt-todo-label, .nt-todo.done .nt-todo-when { color: var(--text-3); text-decoration: line-through; }
+.nt-todo .st-item-meta { line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.st-badge.nt-k-due { background: var(--danger-soft); color: var(--danger); }
+.st-badge.nt-k-event { background: var(--primary-soft); color: var(--primary); }
+.st-badge.nt-k-from { background: var(--warn-soft); color: var(--warn); }
+.nt-done-box { background: var(--surface); margin-bottom: 12px; }
+
+/* ---------- 공지·검색 ---------- */
+.nt-seg { flex: 0 0 auto; }
+.nt-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.nt-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 99px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.nt-chip span { font-size: 12px; color: var(--text-3); font-weight: 700; }
+.nt-chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.nt-chip.on span { color: var(--primary); }
+.nt-count { margin: 0 2px 8px; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.nt-cards { display: flex; flex-direction: column; gap: 10px; }
+.nt-card { background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; }
+.nt-card.is-notice { box-shadow: var(--shadow), inset 3px 0 0 var(--primary); }
+.nt-card-head { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--text-2); }
+.nt-card-head strong { color: var(--text); font-size: 14px; }
+.nt-room { color: var(--text-3); }
+.nt-body { margin-top: 6px; }
+.nt-text { margin: 0; font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; color: var(--text); }
+.nt-text a { color: var(--primary); }
+.nt-body mark { background: var(--hl); color: var(--hl-text); border-radius: 3px; padding: 0 1px; }
+.nt-quote { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--border); background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 12.5px; color: var(--text-2); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.nt-quote span { font-weight: 700; color: var(--text-3); }
+.nt-files { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; color: var(--text-2); }
+.nt-files li { padding: 2px 0; overflow-wrap: anywhere; }
+.nt-foot { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
+.nt-todo .nt-body { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+
+/* ---------- 자료 넣기 ---------- */
+.nt-prev { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+.nt-rooms { list-style: none; margin: 0; padding: 0; }
+.nt-rooms li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14.5px; font-weight: 700; }
+.nt-rooms li:first-child { border-top: 0; }
+.nt-rooms li > span:first-child { flex: 1; }
+
+.nt-toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
+  background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; max-width: 90vw;
+}
+.nt-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
