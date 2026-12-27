@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#F5F6F9" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>메모 &amp; 업무 매뉴얼</title>
+  <link rel="icon" href="../icons/favicon-64.png?v=10" type="image/png" />
+  <link rel="apple-touch-icon" href="../icons/icon-180.png?v=10" />
+  <script src="../search/theme.js?v=1"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="../css/styles.css?v=10" />
+  <link rel="stylesheet" href="../search/search.css?v=6" />
+  <link rel="stylesheet" href="memo.css?v=1" />
+</head>
+<body class="s-body m-body">
+  <header class="m-top">
+    <a class="s-back" id="m-home" href="../" aria-label="워크스페이스로 돌아가기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>워크스페이스</span>
+    </a>
+    <h1 class="m-title">메모 &amp; 업무 매뉴얼</h1>
+    <div class="m-search" id="m-searchbox" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="m-q" type="search" placeholder="제목 · 본문 · 태그 검색" aria-label="메모 전체 검색" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+      <button type="button" id="m-q-clear" aria-label="검색어 지우기" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <button type="button" class="btn btn-primary m-new" id="m-new" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>새 메모</span>
+    </button>
+  </header>
+
+  <div class="s-state" id="m-boot"><div class="spinner"></div></div>
+
+  <section class="s-state" id="m-login" hidden>
+    <p class="s-state-title">로그인이 필요해요</p>
+    <p class="muted">워크스페이스에서 로그인한 뒤 다시 열어 주세요.</p>
+    <a class="btn btn-primary s-state-btn" href="../">워크스페이스에서 로그인</a>
+  </section>
+
+  <section class="s-state" id="m-fatal" hidden>
+    <p class="s-state-title">불러오지 못했어요</p>
+    <p class="muted">인터넷 연결을 확인하고 다시 열어 주세요.</p>
+    <button type="button" class="btn btn-ghost s-state-btn" id="m-retry">다시 불러오기</button>
+  </section>
+
+  <main class="m-app" id="m-app" data-view="list" hidden>
+    <div class="m-shade" id="m-shade" hidden></div>
+    <nav class="m-side" id="m-side" aria-label="메뉴와 카테고리"></nav>
+    <section class="m-listpane" aria-label="메모 목록">
+      <div class="m-list-head">
+        <button type="button" class="m-menu-btn" id="m-menu-btn" aria-label="메뉴 열기" aria-controls="m-side">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <h2 id="m-list-title"></h2>
+        <span class="m-count" id="m-count"></span>
+      </div>
+      <div class="m-list-scroll" id="m-list"></div>
+    </section>
+    <section class="m-detail" id="m-detail" aria-label="메모 내용"></section>
+  </main>
+
+  <div class="toast-wrap" id="m-toasts" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="../js/config.js?v=10"></script>
+  <script src="memo.js?v=1"></script>
+</body>
+</html>
