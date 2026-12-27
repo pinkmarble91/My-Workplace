@@ -27,6 +27,15 @@
 .up { color: var(--p-up); }
 .down { color: var(--p-down); }
 
+/* ---------- 맨 위 버튼: 전체 · 증권사 ---------- */
+.p-tabs .segmented { display: flex; width: 100%; max-width: 460px; padding: 4px; border-radius: 12px; }
+.p-tabs .segmented button { flex: 1; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: 15px; white-space: nowrap; }
+.p-tabs .segmented button.active { font-weight: 700; }
+
+/* 증권사 화면에서는 파이 그래프를 자산 추이보다 먼저 */
+#p-app.by-broker:not([hidden]) { display: flex; flex-direction: column; }
+.by-broker #p-trend { order: 1; } .by-broker #p-holdings { order: 2; } .by-broker #p-buys { order: 3; } .by-broker .p-note { order: 4; }
+
 /* ---------- 요약 ---------- */
 .p-sum { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 40px; }
 .p-k { font-size: 13px; font-weight: 500; color: var(--text-2); }
@@ -78,6 +87,25 @@
 .p-track .fill { position: absolute; inset: 0 auto 0 0; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--primary); }
 .p-track .goal { position: absolute; top: -4px; bottom: -4px; width: 6px; margin-left: -3px; background: var(--text); border: 2px solid var(--surface); border-radius: 3px; }
 .p-bar-s { margin-top: 5px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- 파이 그래프(증권사 화면) ---------- */
+/* 조각 색은 이웃한 색이 색각 이상에서도 구분되는 순서. 이름·비율을 옆 목록에 늘 함께 적음 */
+.p-card { --p-s1: #257DE0; --p-s2: #F47230; --p-s3: #00B894; --p-s4: #F2A600; --p-s5: #EE7FAC; --p-s6: #008A17; --p-s7: #6A4CE2; --p-s8: #EC4647; }
+[data-theme="dark"] .p-card { --p-s1: #338CED; --p-s2: #E76624; --p-s3: #00A888; --p-s4: #D28E05; --p-s5: #E24D8B; --p-s6: #0AAC23; --p-s7: #9887EF; --p-s8: #EB6263; }
+.p-pie-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.p-pie { position: relative; flex: 0 1 250px; min-width: 210px; margin: 0 auto; }
+.p-body .p-pie svg { display: block; width: 100%; height: auto; fill: initial; stroke: none; overflow: visible; }
+.p-pie .slice { fill: var(--c); stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; transition: opacity .15s; }
+.p-pie .slice:focus { outline: none; } .p-pie .slice:focus-visible { stroke: var(--text); }
+.p-pie text { font-size: 12.5px; font-weight: 700; fill: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+.p-pie .p-tip div i { width: 10px; height: 10px; border-radius: 3px; }
+.dim { opacity: .35; }
+.p-pie-list { list-style: none; margin: 0; padding: 0; flex: 1 1 210px; min-width: 0; font-size: 14px; }
+.p-pie-list li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 0 9px; padding: 6px 0; transition: opacity .15s; }
+.p-pie-list i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+.p-pie-list span { font-weight: 600; }
+.p-pie-list b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.p-pie-list small { grid-column: 2 / -1; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
 /* ---------- 증권사·계좌 ---------- */
 .p-broker + .p-broker { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }

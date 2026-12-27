@@ -61,6 +61,15 @@
     return out.filter((r) => r.value !== 0 || r.target != null).map((r) => ({ ...r, diff: r.target == null || r.weight == null ? null : r.weight - r.target }));
   }
 
+  /** 파이 조각: 큰 순서로 max 개까지, 넘치면 나머지를 '기타'(symbol = null) 하나로. 비율 합계 = 100 */
+  function slices(rows, max) {
+    const list = rows.filter((r) => r.value > 0).sort((a, b) => b.value - a.value), sum = list.reduce((a, r) => a + r.value, 0);
+    const out = (list.length > max ? list.slice(0, max - 1) : list).map((r) => ({ symbol: r.symbol, info: r.info, value: r.value }));
+    const rest = list.slice(out.length);
+    if (rest.length) out.push({ symbol: null, count: rest.length, value: rest.reduce((a, r) => a + r.value, 0) });
+    return out.map((r) => ({ ...r, pct: r.value / sum * 100 }));
+  }
+
   /** 하루 기록(계좌별)을 날짜별 합계로. live = 지금 값(오늘 기록이 아직 없을 때만 끝에 붙임) */
   function daily(snapshots, live) {
     const map = new Map();
@@ -114,6 +123,6 @@
     return out;
   }
 
-  const api = { positions, total, bySymbol, weights, daily, monthly, buysByMonth, lastMonths, ticks };
+  const api = { positions, total, bySymbol, weights, slices, daily, monthly, buysByMonth, lastMonths, ticks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PF_CALC = api;
 })(typeof window !== 'undefined' ? window : globalThis);

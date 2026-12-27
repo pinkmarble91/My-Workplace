@@ -16,7 +16,7 @@
 
   const $ = (s, root) => (root || document).querySelector(s);
   const state = { sb: null, ready: false, busy: false, callFailed: false, accounts: [], symbols: [], holdings: [], buys: [], targets: [], snapshots: [],
-    view: { trend: 'day', hold: 'sum' }, openMonths: null, loadedAt: 0 };
+    view: { trend: 'day', hold: 'sum' }, broker: null, openMonths: null, loadedAt: 0 };
   try { Object.assign(state.view, JSON.parse(localStorage.getItem(LS_VIEW) || '{}')); } catch (e) {}
 
   /* ---------------- 로그인 정보 보관 (워크스페이스 js/store.js 와 똑같이) ---------------- */
@@ -274,7 +274,7 @@
   async function editHolding(p) {
     const qty = numberInput({ value: p && p.qty, decimals: 6, placeholder: '0' });
     const cost = numberInput({ value: p && p.cost, placeholder: '0' });
-    const acc = p ? null : accountSelect(state.accounts);
+    const acc = p ? null : accountSelect(accountsNow());
     const pick = p ? null : symbolPicker();
     const v = await dialog({
       title: p ? nameOf(p.symbol, p.info) : '종목 추가', sm: true,
@@ -361,12 +361,26 @@
 
   /* ---------------- 화면 그리기 ---------------- */
   function model() {
-    const positions = C.positions(state), total = C.total(positions);
+    const positions = C.positions(state).filter((p) => !state.broker || p.account.broker === state.broker), total = C.total(positions);
     return { positions, total, rows: C.bySymbol(positions) };
   }
+  /** 지금 보는 화면의 계좌: 전체 또는 고른 증권사 */
+  const accountsNow = () => state.accounts.filter((a) => !state.broker || a.broker === state.broker);
   function render() {
+    drawTabs();
     const m = model();
     drawStatus(); drawSummary(m); drawTrend(m); drawWeights(m); drawAccounts(m); drawHoldings(m); drawBuys();
+  }
+
+  /** 맨 위 버튼: 전체(합산) · 증권사마다 하나. 처음 열면 늘 전체 */
+  function drawTabs() {
+    const box = $('#p-tabs'), brokers = [...new Set(state.accounts.map((a) => a.broker))];
+    if (!brokers.includes(state.broker)) state.broker = null;
+    box.hidden = brokers.length < 2;
+    $('#p-app').classList.toggle('by-broker', !!state.broker);
+    const focused = box.contains(document.activeElement);
+    box.replaceChildren(segmented('증권사', [['', '전체'], ...brokers.map((b) => [b, b])], state.broker || '', (v) => { state.broker = v || null; render(); }));
+    if (focused) $('.active', box).focus();
   }
 
   function drawStatus() {
@@ -385,7 +399,7 @@
     const fx = state.symbols.find((s) => s.market === 'FX');
     const tile = (k, v, cls) => el('div', { class: 'p-tile' }, el('span', { class: 'p-k' }, k), el('b', { class: cls }, v));
     $('#p-sum').replaceChildren(
-      el('div', { class: 'p-hero' }, el('span', { class: 'p-k' }, '총 평가금액'), el('b', null, int(t.value), el('small', null, '원'))),
+      el('div', { class: 'p-hero' }, el('span', { class: 'p-k' }, state.broker ? state.broker + ' 평가금액' : '총 평가금액'), el('b', null, int(t.value), el('small', null, '원'))),
       el('div', { class: 'p-tiles' }, tile('투자원금', won(t.cost)), tile('평가손익', signed(t.gain), tone(t.gain)), tile('수익률', signedPct(t.rate), tone(t.gain))),
       el('p', { class: 'p-fx' }, fx && fx.price != null ? `환율 1달러 = ${Number(fx.price).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원` : '환율을 아직 받지 못했어요',
         t.missing ? ` · 시세가 없는 ${t.missing}건은 평가에서 뺐어요` : ''));
@@ -411,7 +425,8 @@
 
   function drawTrend({ total }) {
     const box = $('#p-trend'), wasOpen = !!$('details[open]', box);
-    const days = C.daily(state.snapshots, { day: seoulDay(), cost: total.cost, value: total.value, missing: total.missing });
+    const ids = new Set(accountsNow().map((a) => a.id));
+    const days = C.daily(state.snapshots.filter((s) => ids.has(s.account_id)), { day: seoulDay(), cost: total.cost, value: total.value, missing: total.missing });
     const month = state.view.trend === 'month';
     const pts = month ? C.monthly(days) : days.slice(-DAYS);
     const label = (p) => (month ? monthText(p.day.slice(0, 7)) : dayText(p.day)) + (p.live ? ' (지금)' : '');
@@ -466,7 +481,35 @@
     });
   }
 
+  /** 증권사 화면의 파이 그래프: 그 증권사 안에서 종목마다 차지하는 비율 */
+  function drawPie({ rows }) {
+    const box = $('#p-weight'), head = el('div', { class: 'p-head' }, el('h2', null, '종목별 비율'));
+    const list = C.slices(rows, 8);
+    if (!list.length) return box.replaceChildren(head, el('p', { class: 'p-empty' }, rows.length ? '아직 받은 시세가 없어요.' : '보유 종목이 없어요.'));
+    const R = 84, xy = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [(Math.cos(a) * r).toFixed(2), (Math.sin(a) * r).toFixed(2)]; };
+    const name = (p) => (p.symbol ? nameOf(p.symbol, p.info) : `기타 ${p.count}종목`), color = (i) => `var(--p-s${i + 1})`;
+    const chart = el('div', { class: 'p-pie' }), tip = tipFor(chart);
+    const light = (i) => { box.querySelectorAll('[data-i]').forEach((x) => x.classList.toggle('dim', i != null && x.dataset.i !== String(i))); };
+    let from = 0;
+    const parts = list.map((p, i) => {
+      const to = from + p.pct * 3.6, mid = (from + to) / 2, [x1, y1] = xy(from, R), [x2, y2] = xy(to, R), [tx, ty] = xy(mid, R + 15);
+      const show = () => { light(i); tip.show((Number(xy(mid, R * 0.6)[0]) + 120) * chart.clientWidth / 240, (Number(xy(mid, R * 0.6)[1]) + 112) * chart.clientWidth / 240 - 24, name(p), [['비율', pct(p.pct), color(i)], ['평가금액', won(p.value)]]); };
+      const hide = () => { light(null); tip.hide(); };
+      const shape = { 'data-i': i, class: 'slice', style: '--c:' + color(i), tabindex: 0, role: 'img', 'aria-label': `${name(p)} ${pct(p.pct)}, ${won(p.value)}`, onpointerenter: show, onpointerdown: show, onfocus: show, onpointerleave: hide, onblur: hide };
+      const out = [list.length === 1 ? svg('circle', { ...shape, r: R }) : svg('path', { ...shape, d: `M0 0L${x1} ${y1}A${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${x2} ${y2}Z` }),
+        p.pct >= 5 && svg('text', { x: tx, y: Number(ty) + 4, 'text-anchor': Math.abs(tx) < 18 ? 'middle' : tx > 0 ? 'start' : 'end' }, Math.round(p.pct) + '%')];
+      from = to;
+      return out;
+    });
+    chart.prepend(svg('svg', { viewBox: '-120 -112 240 224', role: 'group', 'aria-label': `${state.broker} 종목별 비율` }, parts.map((p) => p[0]), parts.map((p) => p[1])));
+    const missing = rows.filter((r) => r.value == null).length;
+    box.replaceChildren(head, el('div', { class: 'p-pie-wrap' }, chart, el('ul', { class: 'p-pie-list' }, list.map((p, i) =>
+      el('li', { 'data-i': i, onpointerenter: () => light(i), onpointerleave: () => light(null) }, el('i', { style: '--c:' + color(i) }), el('span', null, name(p)), el('b', null, pct(p.pct)), el('small', null, won(p.value)))))),
+    ...(missing ? [el('p', { class: 'p-bar-s' }, `시세가 없는 ${missing}종목은 뺐어요`)] : []));
+  }
+
   function drawWeights({ rows }) {
+    if (state.broker) return drawPie({ rows });
     const list = C.weights(rows, state.targets, state.symbols), hasGoal = list.some((r) => r.target != null);
     const max = Math.max(1, ...list.map((r) => Math.max(r.weight || 0, r.target || 0)));
     const head = el('div', { class: 'p-head' }, el('h2', null, '종목별 비중'), state.holdings.length > 0 && el('div', { class: 'p-head-r' }, el('button', { type: 'button', class: 'btn btn-ghost p-btn', onclick: editTargets }, icon('goal'), '목표 비중')));
@@ -481,8 +524,8 @@
 
   const gainText = (t) => el('span', { class: tone(t.gain) }, t.missing && !t.value ? '–' : `${signed(t.gain)} (${signedPct(t.rate)})`);
   function drawAccounts({ positions }) {
-    const brokers = [...new Set(state.accounts.map((a) => a.broker))];
-    $('#p-accounts').replaceChildren(el('div', { class: 'p-head' }, el('h2', null, '증권사·계좌별')), ...brokers.map((b) => {
+    const brokers = [...new Set(accountsNow().map((a) => a.broker))];
+    $('#p-accounts').replaceChildren(el('div', { class: 'p-head' }, el('h2', null, state.broker ? '계좌별' : '증권사·계좌별')), ...brokers.map((b) => {
       const accs = state.accounts.filter((a) => a.broker === b), t = C.total(positions.filter((p) => p.account.broker === b));
       return el('div', { class: 'p-broker' }, el('div', { class: 'p-row' }, el('span', null, b), el('span', null, won(t.value))),
         accs.map((a) => {
@@ -510,7 +553,7 @@
       split && el('td', { class: 'act' }, action));
     let body;
     if (!split) body = rows.map((r) => row(r, code(r.symbol) + (r.rows.length > 1 ? ` · 계좌 ${r.rows.length}곳` : '')));
-    else body = state.accounts.map((a) => {
+    else body = accountsNow().map((a) => {
       const mine = positions.filter((p) => p.account.id === a.id).sort((x, y) => (y.value ?? -1) - (x.value ?? -1));
       return !mine.length ? null : [el('tr', { class: 'p-group' }, el('td', { colspan: 7 }, accName(a))), mine.map((p) => {
         const gain = p.value == null ? null : p.value - p.cost;
@@ -524,7 +567,10 @@
   }
 
   function drawBuys() {
-    const groups = C.buysByMonth(state.buys), box = $('#p-buys');
+    const saving = accountsNow().filter((a) => a.plan === 'save'), box = $('#p-buys');
+    box.hidden = !saving.length;               // 적립하지 않는 증권사 화면에서는 숨김
+    if (box.hidden) return;
+    const groups = C.buysByMonth(state.buys.filter((b) => saving.some((a) => a.id === b.account_id) || !state.broker));
     if (!state.openMonths) state.openMonths = new Set(groups.slice(0, 1).map((g) => g.month));
     const head = el('div', { class: 'p-head' }, el('h2', null, '월별 적립'), el('div', { class: 'p-head-r' }, el('button', { type: 'button', class: 'btn btn-ghost p-btn', onclick: addBuy }, icon('plus'), '기록 추가')));
     if (!groups.length) { box.replaceChildren(head, el('p', { class: 'p-empty' }, '나무증권에서 적립한 날과 금액을 적으면 달마다 모아 보여드려요.')); return; }
@@ -562,7 +608,8 @@
     $('#p-refresh').hidden = which !== 'app';
     state.ready = which === 'app';
     if (which === 'login') {        // 로그아웃하면 화면에서 금액을 치움
-      for (const id of ['alert', 'sum', 'trend', 'weight', 'accounts', 'holdings', 'buys']) $('#p-' + id).replaceChildren();
+      state.broker = null;
+      for (const id of ['tabs', 'alert', 'sum', 'trend', 'weight', 'accounts', 'holdings', 'buys']) $('#p-' + id).replaceChildren();
       $('#p-updated').textContent = '';
       document.querySelectorAll('.modal').forEach((m) => m.remove());
       for (const c of document.body.children) c.inert = false;
