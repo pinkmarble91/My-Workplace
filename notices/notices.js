@@ -199,8 +199,9 @@
     if (/대관\s*점검\s*보고/.test(t)) return 'report';
     if (/^\s*[*•]?\s*\[[^\]]{1,30}\]/.test(t) || /팀장$/.test(m.author) || /공지/.test(t.split('\n')[0])) return 'notice';
     const flat = norm(t);
+    if (flat.length >= 100) return 'notice';          // 긴 글은 인사말로 시작해도 업무 안내(공백 빼고 100자~)
     if (flat.length <= 25 && /(수고|고생|주말|감사|식사|점심|감기|알겠습니다|완료|수정하였습니다|수정완료|확인했습니다|ㅎㅎ|ㅋㅋ|\^\^)/.test(t)) return 'chat';
-    if (/(주말\s*잘|수고\s*많|고생\s*많|맛나게|감기\s*안)/.test(t)) return 'chat';
+    if (flat.length <= 50 && /(주말\s*잘|수고\s*많|고생\s*많|맛나게|감기\s*안)/.test(t)) return 'chat';
     return 'talk';
   }
   const topicsOf = (m) => TOPICS.filter((t) => t.re.test(`${m.text}\n${m.quote}\n${m.files.join(' ')}`)).map((t) => t.k);
