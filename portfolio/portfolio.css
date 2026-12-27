@@ -1,0 +1,172 @@
+/* =====================================================================
+   주식 포트폴리오 — 공용 변수·버튼·팝업(../css/styles.css, ../search/search.css) 위에 추가
+   오름 = 빨강, 내림 = 파랑 (국내 증권사와 같게). 색만 쓰지 않고 + − 부호를 함께 적음
+   ===================================================================== */
+:root { --p-up: #D0303B; --p-down: #2563EB; --p-line2: #8A92A3; --p-grid: #E9ECF2; }
+[data-theme="dark"] { --p-up: #FF8087; --p-down: #86A8FF; --p-line2: #8A92A3; --p-grid: #262B37; }
+
+.p-body .s-top-row, .p-body .s-main { max-width: 1120px; }
+.p-body .s-main { padding-top: 16px; }
+.p-body .s-updated { min-width: 0; }
+.p-body #p-refresh.spinning svg { animation: spin .8s linear infinite; }
+.p-body #p-refresh { width: 44px; height: 44px; }
+#p-app > * + * { margin-top: 16px; }
+#p-alert:empty { display: none; }
+#p-alert .s-alert { margin: 0; }
+
+.p-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; min-width: 0; }
+.p-two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.p-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 36px; margin-bottom: 14px; }
+.p-head h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.p-head .segmented button { min-height: 32px; padding: 4px 12px; font-size: 13.5px; }
+.p-head-r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.p-btn { height: 36px; padding: 0 12px; font-size: 13.5px; }
+.p-btn svg { width: 16px; height: 16px; }
+.p-empty { margin: 0; padding: 20px 0; text-align: center; color: var(--text-2); font-size: 14px; }
+.p-note { font-size: 12.5px; color: var(--text-3); text-align: center; word-break: keep-all; }
+.up { color: var(--p-up); }
+.down { color: var(--p-down); }
+
+/* ---------- 요약 ---------- */
+.p-sum { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 40px; }
+.p-k { font-size: 13px; font-weight: 500; color: var(--text-2); }
+.p-hero { flex: 1 1 280px; }
+.p-hero b { display: block; font-size: 40px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
+.p-hero b small { font-size: .55em; font-weight: 700; margin-left: 2px; }
+.p-tiles { display: flex; flex-wrap: wrap; gap: 14px 36px; }
+.p-tile b { display: block; font-size: 20px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.p-fx { flex-basis: 100%; margin: 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-3); }
+
+/* ---------- 차트 공통 ---------- */
+.p-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-2); }
+.p-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.p-legend i { width: 14px; height: 2px; border-radius: 2px; background: var(--c); }
+.p-legend i.mark { width: 2px; height: 12px; }
+.p-chart { position: relative; margin-top: 8px; }
+.p-body .p-chart svg { display: block; width: 100%; height: auto; fill: initial; stroke: none; stroke-width: initial; overflow: visible; border-radius: 8px; touch-action: pan-y; }
+.p-chart text { font-size: 12px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.p-chart text.end { fill: var(--text-2); font-weight: 600; }
+.p-chart .grid { stroke: var(--p-grid); stroke-width: 1; }
+.p-chart .cross { stroke: var(--text-3); stroke-width: 1; }
+.p-chart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.p-chart .v { stroke: var(--primary); } .p-chart .c { stroke: var(--p-line2); }
+.p-chart .dv { fill: var(--primary); } .p-chart .dc { fill: var(--p-line2); }
+.p-chart .dot { stroke: var(--surface); stroke-width: 2; }
+.p-chart .col { fill: var(--primary); }
+.p-chart .slot { fill: transparent; }
+.p-chart .slot:hover, .p-chart .slot:focus { fill: var(--primary-soft); outline: none; }
+.p-chart .slot:focus-visible { stroke: var(--primary); stroke-width: 1.5; }
+.p-tip { position: absolute; top: 0; left: 0; z-index: 5; pointer-events: none; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-lg); font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.p-tip p { margin: 0 0 3px; }
+.p-tip div { display: flex; align-items: center; gap: 8px; }
+.p-tip div i { width: 12px; height: 2px; border-radius: 2px; background: var(--c); }
+.p-tip div b { margin-left: auto; padding-left: 14px; color: var(--text); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.p-tbl-toggle { margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.p-tbl-toggle summary { cursor: pointer; width: max-content; padding: 6px 0; }
+.p-tbl-toggle > div { max-height: 300px; overflow: auto; }
+.p-mini-tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.p-mini-tbl th, .p-mini-tbl td { padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--border); font-weight: 400; white-space: nowrap; }
+.p-mini-tbl th:first-child { text-align: left; }
+.p-mini-tbl thead th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
+
+/* ---------- 비중 ---------- */
+.p-bars { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.p-bar-t { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.p-bar-t > span:first-child { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-bar-t b { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.p-track { position: relative; height: 12px; margin-top: 5px; border-radius: 0 4px 4px 0; background: var(--surface-2); }
+.p-track .fill { position: absolute; inset: 0 auto 0 0; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--primary); }
+.p-track .goal { position: absolute; top: -4px; bottom: -4px; width: 6px; margin-left: -3px; background: var(--text); border: 2px solid var(--surface); border-radius: 3px; }
+.p-bar-s { margin-top: 5px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- 증권사·계좌 ---------- */
+.p-broker + .p-broker { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.p-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.p-broker > .p-row { font-size: 15.5px; font-weight: 700; }
+.p-acc { margin-top: 10px; padding: 11px 12px; border-radius: 12px; background: var(--surface-2); }
+.p-acc .p-row { font-size: 14px; font-weight: 600; }
+.p-acc .p-row + .p-row { margin-top: 3px; font-size: 12.5px; font-weight: 400; color: var(--text-2); }
+.p-row > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- 보유 종목 ---------- */
+.p-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.p-table th { padding: 0 8px 8px; font-size: 12.5px; font-weight: 600; color: var(--text-3); text-align: right; white-space: nowrap; }
+.p-table td { padding: 12px 8px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.p-table th:first-child, .p-table td:first-child { text-align: left; padding-left: 0; }
+.p-table th:last-child, .p-table td:last-child { padding-right: 0; }
+.p-table td:first-child { white-space: normal; }
+.p-table b { font-weight: 700; }
+.p-table small { display: block; font-size: 12px; color: var(--text-3); }
+.p-table .gain small { color: inherit; }
+.p-table td.up { color: var(--p-up); }
+.p-table td.down { color: var(--p-down); }
+.p-group td { padding: 14px 0 6px; font-size: 13px; font-weight: 700; color: var(--text-2); }
+.p-table .p-group:first-child td { border-top: 0; padding-top: 4px; }
+.p-edit { width: 36px; height: 36px; border: 0; border-radius: 9px; background: none; color: var(--text-3); display: inline-grid; place-items: center; vertical-align: middle; }
+.p-edit:hover { background: var(--surface-2); color: var(--text); }
+.p-edit svg { width: 16px; height: 16px; }
+
+/* ---------- 적립 ---------- */
+.p-months { margin-top: 12px; }
+.p-months details { border-top: 1px solid var(--border); }
+.p-months summary { display: flex; align-items: center; gap: 8px; min-height: 46px; cursor: pointer; font-size: 14.5px; font-weight: 600; list-style: none; }
+.p-months summary::-webkit-details-marker { display: none; }
+.p-months summary svg { width: 16px; height: 16px; color: var(--text-3); transition: transform .15s; }
+.p-months details[open] summary svg { transform: rotate(90deg); }
+.p-months summary b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.p-buy { display: flex; align-items: center; gap: 10px; padding: 8px 0 8px 24px; font-size: 14px; }
+.p-buy > div { flex: 1; min-width: 0; }
+.p-buy small { display: block; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.p-buy > b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- 입력 창 ---------- */
+.p-dlg { display: flex; flex-direction: column; gap: 14px; }
+.p-dlg .modal-foot { margin-top: 4px; }
+.p-dlg .modal-foot .left { margin-right: auto; }
+.p-dlg p { margin: 0; }
+.p-dlg .segmented { align-self: flex-start; }
+.p-dlg .segmented button { min-height: 38px; }
+.p-new { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 12px; background: var(--surface-2); }
+.p-code { display: flex; gap: 8px; }
+.p-code .btn { height: 42px; }
+.p-found { font-size: 13px; color: var(--text-2); }
+.p-goals { display: flex; flex-direction: column; gap: 8px; }
+.p-goals label { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.p-goals label span:first-child { flex: 1; min-width: 0; }
+.p-goals label small { color: var(--text-3); font-size: 12.5px; white-space: nowrap; }
+.p-goals input { width: 84px; height: 42px; padding: 0 10px; text-align: right; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); font-size: 16px; }
+.p-goals input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
+.p-goal-sum { font-size: 14px; font-weight: 700; text-align: right; }
+.p-dlg .field input, .p-dlg .field select { font-size: 16px; }
+
+@media (max-width: 859px) { .p-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 719px) {
+  .p-card { padding: 16px; }
+  .p-hero b { font-size: 34px; }
+  .p-hero { flex-basis: 100%; }
+  .p-tiles { width: 100%; justify-content: space-between; gap: 12px 16px; }
+  .p-tile b { font-size: 17px; }
+  /* 표를 종목마다 카드 두 칸으로 */
+  .p-table thead { display: none; }
+  .p-table, .p-table tbody { display: block; }
+  .p-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 12px 0; border-top: 1px solid var(--border); position: relative; }
+  .p-table tr:first-child { border-top: 0; padding-top: 2px; }
+  .p-table td, .p-table td:first-child { display: block; padding: 0; border: 0; font-size: 13px; color: var(--text-2); text-align: left; }
+  .p-table td[data-k]::before { content: attr(data-k) ' '; color: var(--text-3); }
+  .p-table td.r { text-align: right; }
+  .p-table td.up { color: var(--p-up); } .p-table td.down { color: var(--p-down); }
+  .p-table td small { display: inline; margin-left: 4px; }
+  .p-table td.name { font-size: 15px; color: var(--text); }
+  .p-table td.val { font-size: 15px; color: var(--text); }
+  .p-table td.name { order: 1; } .p-table td.val { order: 2; }
+  .p-table td.qty { order: 3; } .p-table td.gain { order: 4; }
+  .p-table td.cost { order: 5; } .p-table td.wt { order: 6; }
+  .p-table td.act { order: 7; grid-column: 1 / -1; }
+  .p-table td.act .p-edit { width: auto; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0 -12px; font-size: 13px; }
+  .p-table td.act .p-edit::after { content: '고치기'; }
+  .p-table .p-group { display: block; padding: 14px 0 0; }
+  .p-table .p-group td { font-size: 13.5px; }
+  .p-table .p-group + tr { border-top: 0; padding-top: 8px; }
+}
+@media (max-width: 420px) { .p-body .s-back span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .p-body * { animation-duration: .01ms !important; transition: none !important; } }

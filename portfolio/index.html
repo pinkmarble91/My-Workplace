@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#F5F6F9" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>주식 포트폴리오</title>
+  <link rel="icon" href="../icons/favicon-64.png?v=10" type="image/png" />
+  <link rel="apple-touch-icon" href="../icons/icon-180.png?v=10" />
+  <script src="../search/theme.js?v=1"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="../css/styles.css?v=10" />
+  <link rel="stylesheet" href="../search/search.css?v=6" />
+  <link rel="stylesheet" href="portfolio.css?v=1" />
+</head>
+<body class="s-body p-body">
+  <header class="s-top">
+    <div class="s-top-row">
+      <a class="s-back" href="../" aria-label="워크스페이스로 돌아가기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>워크스페이스</span>
+      </a>
+      <h1 class="s-title">주식 포트폴리오</h1>
+      <span class="s-updated" id="p-updated"></span>
+      <button type="button" class="icon-btn" id="p-refresh" title="시세 새로 받기" aria-label="시세 새로 받기" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3 9.5M3 4v5.5h5.5M4 13a8 8 0 0 0 14.3 4l2.7-2.5M21 20v-5.5h-5.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="s-main">
+    <div class="s-state" id="p-boot"><div class="spinner"></div></div>
+
+    <section class="s-state" id="p-login" hidden>
+      <p class="s-state-title">로그인이 필요해요</p>
+      <p class="muted">워크스페이스에서 로그인한 뒤 다시 열어 주세요.</p>
+      <a class="btn btn-primary s-state-btn" href="../">워크스페이스에서 로그인</a>
+    </section>
+
+    <section class="s-state" id="p-denied" hidden>
+      <p class="s-state-title">이 계정으로는 볼 수 없어요</p>
+      <p class="muted">포트폴리오는 등록된 계정에서만 보여요.</p>
+      <a class="btn btn-ghost s-state-btn" href="../">워크스페이스로</a>
+    </section>
+
+    <section class="s-state" id="p-fatal" hidden>
+      <p class="s-state-title">불러오지 못했어요</p>
+      <p class="muted">인터넷 연결을 확인하고 다시 열어 주세요.</p>
+      <button type="button" class="btn btn-ghost s-state-btn" id="p-retry">다시 불러오기</button>
+    </section>
+
+    <div id="p-app" hidden>
+      <div id="p-alert" role="status"></div>
+      <section class="p-card p-sum" id="p-sum" aria-label="전체 요약"></section>
+      <section class="p-card" id="p-trend" aria-label="자산 추이"></section>
+      <div class="p-two">
+        <section class="p-card" id="p-weight" aria-label="종목별 비중"></section>
+        <section class="p-card" id="p-accounts" aria-label="증권사와 계좌"></section>
+      </div>
+      <section class="p-card" id="p-holdings" aria-label="보유 종목"></section>
+      <section class="p-card" id="p-buys" aria-label="월별 적립"></section>
+      <p class="p-note">시세는 무료 시세라 20분쯤 늦을 수 있어요. 미국 종목은 지금 환율로 바꾼 값이고, 세금·수수료는 빠져 있어요.</p>
+    </div>
+  </main>
+
+  <div class="toast-wrap" id="p-toasts" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="../js/config.js?v=10"></script>
+  <script src="calc.js?v=1"></script>
+  <script src="portfolio.js?v=1"></script>
+</body>
+</html>
