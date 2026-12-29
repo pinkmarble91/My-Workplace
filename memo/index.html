@@ -7,24 +7,24 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#F5F6F9" />
   <meta name="format-detection" content="telephone=no" />
-  <title>메모 &amp; 업무 매뉴얼</title>
+  <title>메모장</title>
   <link rel="icon" href="../icons/favicon-64.png?v=10" type="image/png" />
   <link rel="apple-touch-icon" href="../icons/icon-180.png?v=10" />
   <script src="../search/theme.js?v=1"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="../css/styles.css?v=10" />
   <link rel="stylesheet" href="../search/search.css?v=6" />
-  <link rel="stylesheet" href="memo.css?v=1" />
+  <link rel="stylesheet" href="memo.css?v=2" />
 </head>
 <body class="s-body m-body">
   <header class="m-top">
     <a class="s-back" id="m-home" href="../" aria-label="워크스페이스로 돌아가기">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>워크스페이스</span>
     </a>
-    <h1 class="m-title">메모 &amp; 업무 매뉴얼</h1>
+    <h1 class="m-title">메모장</h1>
     <div class="m-search" id="m-searchbox" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="m-q" type="search" placeholder="제목 · 본문 · 태그 검색" aria-label="메모 전체 검색" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+      <input id="m-q" type="search" placeholder="메모 검색" aria-label="메모 전체 검색" autocomplete="off" spellcheck="false" enterkeyhint="search" />
       <button type="button" id="m-q-clear" aria-label="검색어 지우기" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
@@ -50,7 +50,7 @@
 
   <main class="m-app" id="m-app" data-view="list" hidden>
     <div class="m-shade" id="m-shade" hidden></div>
-    <nav class="m-side" id="m-side" aria-label="메뉴와 카테고리"></nav>
+    <nav class="m-side" id="m-side" aria-label="메뉴와 분류"></nav>
     <section class="m-listpane" aria-label="메모 목록">
       <div class="m-list-head">
         <button type="button" class="m-menu-btn" id="m-menu-btn" aria-label="메뉴 열기" aria-controls="m-side">
@@ -68,6 +68,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script src="../js/config.js?v=10"></script>
-  <script src="memo.js?v=1"></script>
+  <script src="memo.js?v=2"></script>
 </body>
 </html>

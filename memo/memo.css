@@ -1,5 +1,5 @@
 /* =====================================================================
-   메모 & 업무 매뉴얼 — 공용 변수·버튼·팝업(../css/styles.css, ../search/search.css) 위에 추가
+   메모장 — 공용 변수·버튼·팝업(../css/styles.css, ../search/search.css) 위에 추가
    PC: 메뉴 | 목록 | 내용 3단 / 960px 미만: 목록 → 내용 한 화면씩, 메뉴는 왼쪽에서 열림
    ===================================================================== */
 .m-body { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
@@ -43,13 +43,10 @@
 .m-nav-go span:nth-of-type(1) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-n { font-size: 12px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .m-nav.on .m-n { color: inherit; }
-.m-nav.lv1 .m-nav-go { padding-left: 24px; font-weight: 500; min-height: 36px; font-size: 14px; }
-.m-nav.lv2 .m-nav-go { padding-left: 42px; font-weight: 500; min-height: 34px; font-size: 13.5px; }
 .m-mini { width: 32px; height: 32px; margin-right: 2px; flex-shrink: 0; border: 0; border-radius: 8px; background: none; color: var(--text-3); display: grid; place-items: center; }
 .m-mini:hover { background: var(--surface); color: var(--text); }
 .m-mini svg { width: 16px; height: 16px; }
 .m-side-head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding: 0 0 0 10px; font-size: 12.5px; font-weight: 700; color: var(--text-3); }
-.m-side-empty { margin: 0; padding: 2px 10px 6px; font-size: 13px; color: var(--text-3); }
 .m-side-foot { margin-top: auto; padding-top: 14px; }
 .m-side-foot .m-nav-go { font-weight: 500; font-size: 14px; }
 .m-pop { position: fixed; z-index: 45; min-width: 150px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px; }
@@ -68,78 +65,30 @@
 .m-item:hover { background: var(--surface-2); }
 .m-item.on { background: var(--primary-soft); }
 .m-list li + li .m-item::before { content: ''; position: absolute; left: 10px; right: 10px; top: 0; border-top: 1px solid var(--border); }
-.m-item-t { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
+.m-item-t { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
 .m-item-t > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-item-t svg { width: 14px; height: 14px; color: var(--star); fill: var(--star); }
 .m-item-b { margin-top: 2px; font-size: 13.5px; line-height: 1.5; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .m-item-m { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
 .m-item-m .m-where { color: var(--primary); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-.m-item-m svg { width: 13px; height: 13px; }
-.m-item-m .m-tag-s { overflow: hidden; text-overflow: ellipsis; }
 .m-item mark { background: var(--hl); color: var(--hl-text); border-radius: 3px; }
 .m-empty { padding: 48px 16px; text-align: center; color: var(--text-2); font-size: 14px; line-height: 1.6; }
 .m-empty b { display: block; font-size: 15.5px; color: var(--text); }
 .m-more { width: 100%; height: 44px; margin-top: 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; font-weight: 600; }
 
 /* ---------- 내용 ---------- */
-.m-d-head { display: flex; align-items: center; gap: 2px; padding: 10px 12px 10px 24px; border-bottom: 1px solid var(--border); min-height: 57px; }
+.m-d-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--border); min-height: 57px; }
 .m-d-back { display: none; }
 .m-status { flex: 1; min-width: 0; font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-status.err { color: var(--danger); font-weight: 700; }
-.m-d-head .icon-btn.on { color: var(--star); }
-.m-d-head .icon-btn.on svg { fill: var(--star); }
-.m-d-head .icon-btn.del:hover { color: var(--danger); }
-.m-d-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 24px 40px; }
-.m-d-scroll.drop { outline: 2px dashed var(--primary); outline-offset: -8px; }
-.m-place { max-width: 100%; height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 13.5px; font-weight: 600; color: var(--text-2); outline-offset: 0; }
-.m-in-title { display: block; width: 100%; margin: 12px 0 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font-size: 23px; font-weight: 800; line-height: 1.4; }
-.m-in-title::placeholder, .m-in-body::placeholder, .m-step textarea::placeholder { color: var(--text-3); }
-.m-dates { margin: 4px 0 0; font-size: 12.5px; color: var(--text-3); }
-.m-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; }
-.m-tag { display: inline-flex; align-items: center; height: 30px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); font-size: 13px; font-weight: 600; overflow: hidden; }
-.m-tag button { border: 0; background: none; color: inherit; height: 100%; }
-.m-tag button:first-child { padding: 0 2px 0 11px; font-weight: 600; }
-.m-tag button:last-child { padding: 0 9px 0 4px; display: grid; place-items: center; }
-.m-tag svg { width: 12px; height: 12px; }
-.m-tag-in { flex: 0 1 130px; min-width: 90px; height: 30px; padding: 0 10px; border: 1px dashed var(--border); border-radius: 99px; background: none; font-size: 13px; outline: none; }
-.m-tag-in:focus { border: 1px solid var(--primary); }
-.m-in-body, .m-step textarea { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); resize: none; overflow: hidden; field-sizing: content; font-size: 15.5px; line-height: 1.75; overflow-wrap: anywhere; }
-.m-in-body { min-height: 220px; margin: 18px 0 0; }
-.is-manual .m-in-body { min-height: 84px; }
-
-.m-sec { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
-.m-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 14px; font-weight: 800; }
-.m-sec-btns { display: flex; gap: 6px; }
+/* 글 칸 하나 — 모든 줄이 같은 글자 */
+.m-text {
+  flex: 1; min-height: 0; width: 100%; padding: 20px 24px 32px; border: 0; outline: 0; background: none; color: var(--text); resize: none;
+  font-size: 16px; font-weight: 400; line-height: 1.8; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+}
+.m-text::placeholder { color: var(--text-3); }
+.m-place { min-width: 0; max-width: 200px; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--text-2); text-overflow: ellipsis; }
+.m-save { height: 38px; flex-shrink: 0; }
 .m-btn-s { height: 34px; padding: 0 12px; font-size: 13px; }
-.m-btn-s svg { width: 15px; height: 15px; }
-
-/* 단계별 절차 */
-.m-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.m-step { display: flex; align-items: flex-start; gap: 10px; padding: 9px 6px 9px 12px; border: 1px solid var(--border); border-radius: 12px; }
-.m-step:focus-within { border-color: var(--primary); }
-.m-step-n { flex-shrink: 0; width: 24px; height: 24px; margin-top: 2px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
-.m-step textarea { flex: 1; min-width: 0; min-height: 27px; }
-.m-step-b { display: flex; flex-shrink: 0; }
-.m-step-b .m-mini { width: 28px; height: 28px; margin: 0; }
-.m-step-b .m-mini:hover { background: var(--surface-2); }
-.m-step-b .m-mini:disabled { opacity: .3; cursor: default; }
-.m-step-add { margin-top: 8px; }
-
-/* 첨부 */
-.m-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
-.m-img { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); aspect-ratio: 4 / 3; }
-.m-img a { display: block; width: 100%; height: 100%; }
-.m-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.m-img button { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(10, 12, 20, .6); color: #fff; display: grid; place-items: center; }
-.m-img button svg { width: 14px; height: 14px; }
-.m-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.m-file { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 4px 0 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
-.m-file > svg { width: 16px; height: 16px; color: var(--text-3); }
-.m-file a { flex: 1; min-width: 0; padding: 9px 0; color: var(--text); font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-file a:hover { color: var(--primary); text-decoration: underline; }
-.m-file small { color: var(--text-3); font-size: 12px; white-space: nowrap; }
-.m-hint { margin: 8px 0 0; font-size: 13px; color: var(--text-3); }
-.m-up { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--primary); }
 
 /* ---------- 팝업 안 ---------- */
 .m-dlg p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--text-2); word-break: keep-all; overflow-wrap: anywhere; }
@@ -151,9 +100,7 @@
 .m-hist summary { padding: 11px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .m-hist summary small { margin-left: 8px; color: var(--text-3); font-weight: 500; }
 .m-old { padding: 2px 14px 14px; }
-.m-old h4 { margin: 0 0 6px; color: var(--text); font-size: 15px; }
 .m-old-b { max-height: 260px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; color: var(--text); }
-.m-old ol { margin: 8px 0 0; padding-left: 22px; white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
 
 /* ---------- 좁은 화면 (휴대폰·세로 태블릿) ---------- */
 @media (max-width: 1199px) and (min-width: 960px) {
@@ -178,7 +125,7 @@
   }
   .m-side.open { transform: none; visibility: visible; transition: transform .2s ease-out; }
   .m-shade { position: fixed; inset: 0; z-index: 40; background: rgba(10, 12, 20, .42); }
-  .m-nav-go, .m-nav.lv1 .m-nav-go, .m-nav.lv2 .m-nav-go { min-height: 46px; font-size: 15px; }
+  .m-nav-go { min-height: 46px; font-size: 15px; }
   .m-nav .m-mini, .m-side-head .m-mini { width: 44px; height: 44px; }
 
   .m-list-head { padding: 6px 16px 6px 6px; }
@@ -187,27 +134,19 @@
   .m-list-scroll { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .m-item { padding: 13px 10px; }
 
-  .m-d-head { padding: 4px 6px 4px 4px; min-height: 52px; }
+  .m-d-head { padding: 4px 6px 4px 4px; min-height: 52px; gap: 6px; }
   .m-d-head .icon-btn { width: 44px; height: 44px; }
   .m-d-back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px 0 2px; border: 0; background: none; color: var(--primary); font-size: 15px; font-weight: 600; }
   .m-d-back svg { width: 22px; height: 22px; }
-  .m-d-scroll { padding: 14px 16px max(48px, env(safe-area-inset-bottom)); }
+  .m-text { padding: 14px 18px max(32px, env(safe-area-inset-bottom)); }
   .m-place { height: 40px; font-size: 16px; }
-  .m-in-title { font-size: 21px; }
-  .m-in-body, .m-step textarea { font-size: 16px; }
-  .m-tag, .m-tag-in { height: 36px; }
-  .m-tag-in { font-size: 16px; flex-basis: 150px; }
+  .m-save { height: 40px; }
   .m-btn-s { height: 40px; }
-  .m-step { flex-wrap: wrap; padding: 10px 8px 4px 12px; }
-  .m-step textarea { flex-basis: calc(100% - 40px); }
-  .m-step-b { margin: -6px 0 0 auto; }
-  .m-step-b .m-mini { width: 44px; height: 34px; }
-  .m-imgs { grid-template-columns: repeat(2, 1fr); }
-  .m-img button { width: 38px; height: 38px; }
-  .m-file .m-mini { width: 44px; height: 44px; }
 }
 @media (max-width: 399px) {
   .m-top .s-back span { display: none; }
   .m-title { text-align: left; }
+  .m-place { max-width: 104px; }
+  .m-d-head { gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .m-side { transition: none; } }

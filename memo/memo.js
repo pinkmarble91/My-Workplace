@@ -1,8 +1,8 @@
 /* =====================================================================
-   메모 & 업무 매뉴얼 (개인용)
+   메모장 (개인용) — 글 칸 하나에 적고 저장. 첫 줄이 목록에 보이는 이름
    - 워크스페이스와 같은 Supabase 프로젝트·같은 로그인(storageKey 'mw-auth')
-   - 표: memo_notes(메모·매뉴얼) · memo_categories(분류) · memo_history(수정 이력)
-     첨부 원본: 비공개 보관함 memo-files / 구조: ../supabase/memo.sql
+   - 표: memo_notes(메모: title = 첫 줄, body = 나머지 줄) · memo_categories(분류) · memo_history(수정 이력)
+     구조: ../supabase/memo.sql (태그·절차·첨부·즐겨찾기 칸은 표에만 남아 있고 화면에서는 쓰지 않음)
    - RLS로 등록된 계정만 읽기·쓰기 (로그아웃·다른 계정 = 0건)
    - 메모 내용은 저장소에 없음. 화면에서 적어 Supabase 에만 저장
    ===================================================================== */
@@ -10,8 +10,6 @@
   'use strict';
 
   const BUCKET = 'memo-files';
-  const MAX_FILE = 50 * 1024 * 1024;
-  const URL_SEC = 3600;                     // 첨부 임시 주소가 살아 있는 시간
   const TEXT = ['title', 'body', 'steps', 'tags'];
   const CONTENT = TEXT.concat('links', 'files');
   const META = 'id,kind,category_id,favorite,version,text_at,created_at,updated_at';
@@ -24,7 +22,7 @@
   const phone = window.matchMedia('(max-width: 959px)');
 
   const $ = (s, root) => (root || document).querySelector(s);
-  const state = { sb: null, uid: '', cats: new Map(), notes: new Map(), menu: 'all', q: '', open: '', limit: PAGE, ready: false, gone: new Set(), urls: new Map() };
+  const state = { sb: null, uid: '', cats: new Map(), notes: new Map(), menu: 'all', q: '', open: '', limit: PAGE, ready: false, gone: new Set() };
 
   /* ---------------- 로그인 정보 보관 (워크스페이스 js/store.js 와 똑같이) ---------------- */
   const KEEP_KEY = 'mw-keep-login';
@@ -56,17 +54,10 @@
   }
   const ICONS = {
     all: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
-    work: 'M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18',
-    manual: 'M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14',
-    personal: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
-    star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z',
     folder: 'M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
     backup: 'M12 3v12M7 10l5 5 5-5M4 20h16',
     plus: 'M12 5v14M5 12h14', more: 'M12 5h.01M12 12h.01M12 19h.01', x: 'M18 6L6 18M6 6l12 12', back: 'M15 18l-6-6 6-6',
-    up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
     trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
-    clip: 'M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.4a1.7 1.7 0 0 1-2.4-2.4l7.8-7.7',
-    link: 'M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2',
   };
   function icon(name) {
     const NS = 'http://www.w3.org/2000/svg';
@@ -92,7 +83,6 @@
     if (d.toDateString() === now.toDateString()) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     return (d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '.') + `${d.getMonth() + 1}.${d.getDate()}`;
   }
-  function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round((n || 0) / 1024)) + 'KB'; }
   function toast(msg, bad) {
     const t = el('div', { class: 'toast' + (bad ? ' error' : '') }, msg);
     $('#m-toasts').append(t);
@@ -165,38 +155,20 @@
 
   /* ---------------- 분류 ---------------- */
   const byOrder = (a, b) => a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at));
-  const catsOf = (scope, parent) => [...state.cats.values()].filter((c) => c.scope === scope && (c.parent_id || null) === (parent || null)).sort(byOrder);
-  const parentOf = (c) => (c && c.parent_id ? state.cats.get(c.parent_id) : null);
-  function placeLabel(n) {
-    const c = state.cats.get(n.category_id);
-    if (n.kind === 'work') return '업무 메모';
-    if (n.kind === 'personal') return '개인 메모';
-    if (n.kind === 'custom') return c ? c.name : '미분류';
-    const p = parentOf(c);
-    return c ? (p ? `${p.name} › ${c.name}` : c.name) : '업무 매뉴얼';
-  }
+  const cats = () => [...state.cats.values()].filter((c) => c.scope === 'custom').sort(byOrder);
+  const catOf = (n) => (n.kind === 'custom' && state.cats.get(n.category_id)) || null;
+  const placeLabel = (n) => (catOf(n) ? catOf(n).name : '');
   function inMenu(n, menu) {
     if (menu === 'all') return true;
-    if (menu === 'fav') return n.favorite;
-    if (menu === 'none') return n.kind === 'custom' && !state.cats.has(n.category_id);
-    if (menu.startsWith('cat:')) {
-      const id = menu.slice(4), c = state.cats.get(n.category_id);
-      return !!c && (c.id === id || c.parent_id === id);
-    }
-    return n.kind === menu;
+    if (menu === 'none') return !catOf(n);
+    return !!catOf(n) && 'cat:' + n.category_id === menu;
   }
-  function menuTitle(menu) {
-    const fixed = { all: '전체 메모', work: '업무 메모', manual: '업무 매뉴얼', personal: '개인 메모', fav: '즐겨찾기', none: '미분류' };
-    if (fixed[menu]) return fixed[menu];
-    const c = state.cats.get(menu.slice(4)), p = parentOf(c);
-    return c ? (p ? `${p.name} › ${c.name}` : c.name) : '';
-  }
+  const menuTitle = (menu) => (menu === 'all' ? '전체 메모' : menu === 'none' ? '분류 없음' : (state.cats.get(menu.slice(4)) || { name: '' }).name);
 
-  async function editCategory({ cat, scope, parent }) {
-    const what = scope === 'custom' ? '카테고리' : (parent || (cat && cat.parent_id) ? '소분류' : '대분류');
-    const input = el('input', { type: 'text', maxlength: 30, value: cat ? cat.name : '', autocomplete: 'off', placeholder: scope === 'custom' ? '예: 회의록' : what === '대분류' ? '예: 위생점검' : '예: 점검 준비' });
+  async function editCategory(cat) {
+    const input = el('input', { type: 'text', maxlength: 30, value: cat ? cat.name : '', autocomplete: 'off', placeholder: '예: 회의록' });
     const saved = await dialog({
-      title: cat ? `${what} 이름 바꾸기` : `${what} 추가`, sm: true,
+      title: cat ? '분류 이름 바꾸기' : '분류 추가', sm: true,
       body: el('label', { class: 'field' }, el('span', null, '이름'), input),
       actions: [{ label: '취소', value: null }, { label: cat ? '바꾸기' : '추가', cls: 'btn-primary', run: async (error) => {
         const name = input.value.trim();
@@ -205,27 +177,25 @@
           fail(await state.sb.from('memo_categories').update({ name }).eq('id', cat.id).select('id'));
           return Object.assign(cat, { name });
         }
-        const order = catsOf(scope, parent && parent.id).reduce((m, c) => Math.max(m, c.sort_order), -1) + 1;
-        return fail(await state.sb.from('memo_categories').insert({ scope, parent_id: parent ? parent.id : null, name, sort_order: order }).select(CAT_COLS).single());
+        const order = cats().reduce((m, c) => Math.max(m, c.sort_order), -1) + 1;
+        return fail(await state.sb.from('memo_categories').insert({ scope: 'custom', parent_id: null, name, sort_order: order }).select(CAT_COLS).single());
       } }],
     });
     if (!saved) return;
     state.cats.set(saved.id, saved);
-    if (cat) { renderAll(); refreshDetail(); } else { setMenu('cat:' + saved.id); refreshDetail(); }
+    if (cat) renderAll(); else setMenu('cat:' + saved.id);
+    refreshDetail();
   }
 
   async function removeCategory(c) {
-    const kids = catsOf(c.scope, c.id);
     const count = [...state.notes.values()].filter((n) => inMenu(n, 'cat:' + c.id) && !hidden(n)).length;
-    const msg = (kids.length ? `소분류 ${kids.length}개도 함께 지워져요. ` : '') +
-      (count ? `안에 있는 ${c.scope === 'manual' ? '매뉴얼' : '메모'} ${count}개는 지워지지 않고 '${c.scope === 'manual' ? '업무 매뉴얼' : '미분류'}'에 남아요.` : '안에 있는 글은 없어요.');
+    const msg = count ? `안에 있는 메모 ${count}개는 지워지지 않고 '분류 없음'에 남아요.` : '안에 있는 메모는 없어요.';
     if (!(await confirmBox(`'${c.name}' 지우기`, msg, '지우기'))) return;
     try { fail(await state.sb.from('memo_categories').delete().eq('id', c.id).select('id')); }
     catch (e) { return toast('지우지 못했어요. ' + errText(e), true); }
-    const ids = new Set([c.id, ...kids.map((k) => k.id)]);
-    ids.forEach((id) => state.cats.delete(id));
-    state.notes.forEach((n) => { if (ids.has(n.category_id)) n.category_id = null; });
-    if (ids.has(state.menu.slice(4))) setMenu(c.scope === 'manual' ? 'manual' : 'all'); else renderAll();
+    state.cats.delete(c.id);
+    state.notes.forEach((n) => { if (n.category_id === c.id) n.category_id = null; });
+    if (state.menu === 'cat:' + c.id) setMenu('all'); else renderAll();
     refreshDetail();
   }
 
@@ -249,6 +219,21 @@
     Object.assign(n, row, { isNew: false, hay: null, steps: arr(row.steps).map(String), tags: arr(row.tags), links: arr(row.links), files: arr(row.files) });
     return n;
   }
+  /** 글 칸 하나 ↔ 표의 title(첫 줄, 200자까지)·body(나머지) */
+  function splitText(text) {
+    const i = text.indexOf('\n'), first = i < 0 ? text : text.slice(0, i);
+    return first.trim() && first.length <= 200 ? { title: first, body: i < 0 ? '' : text.slice(i + 1) } : { title: '', body: text };
+  }
+  function textOf(n) {
+    if (n.raw != null) { const t = splitText(n.raw); if (t.title === n.title && t.body === n.body) return n.raw; }   // 적은 그대로(끝의 빈 줄까지)
+    return n.title ? n.title + (n.body ? '\n' + n.body : '') : n.body;
+  }
+  function setText(n, text) {
+    const t = splitText(text);
+    n.raw = text;
+    for (const f of ['title', 'body']) if (n[f] !== t[f]) { n[f] = t[f]; touch(n, f); }
+  }
+  const nameOf = (n) => n.title.trim() || (n.body.split('\n').find((x) => x.trim()) || '').trim().slice(0, 200) || '빈 메모';
   /** 저장할 내용 (빈 단계는 뺌) */
   const pack = (n) => ({ title: n.title, body: n.body, steps: n.steps.filter((s) => s.trim()), tags: n.tags, links: n.links, files: n.files });
   function isBlank(n) {
@@ -340,7 +325,7 @@
     const clash = TEXT.some((f) => fields.includes(f) && !same(cur[f], patch[f]) && !(before && same(cur[f], before[f])));
     if (clash) {
       await keepHistory(cur);
-      toast("다른 기기에서 고친 글은 '수정 이력'에 보관했어요");
+      toast("다른 기기에서 고친 글은 '지난 글 보기'에 보관했어요");
     }
     for (const f of CONTENT) if (!fields.includes(f) && !n.dirty.has(f)) n[f] = arr(cur[f]).length || typeof cur[f] === 'string' ? cur[f] : [];
     for (const [f, key] of [['files', 'path'], ['links', 'url']]) {
@@ -518,23 +503,13 @@
       el('button', { type: 'button', class: 'm-nav-go', 'aria-current': state.menu === menu && !state.q ? 'page' : null, onclick: () => setMenu(menu) },
         ic ? icon(ic) : null, el('span', null, label), el('span', { class: 'm-n' }, notes.filter((n) => inMenu(n, menu)).length)),
       tail);
-    const catNav = (c, cls, ic) => nav('cat:' + c.id, ic, c.name, cls, iconBtn('more', `${c.name} 관리`, (e) => openPop(e.currentTarget, [
-      ['이름 바꾸기', () => editCategory({ cat: c, scope: c.scope })],
-      ...(c.scope === 'manual' && !c.parent_id ? [['소분류 추가', () => editCategory({ scope: 'manual', parent: c })]] : []),
-      ['지우기', () => removeCategory(c), 'danger']])));
-    const mine = catsOf('custom');
-    const side = $('#m-side'), top = side.scrollTop;
+    const mine = cats(), side = $('#m-side'), top = side.scrollTop;
     side.replaceChildren(...[
       nav('all', 'all', '전체 메모'),
-      nav('work', 'work', '업무 메모'),
-      nav('manual', 'manual', '업무 매뉴얼', '', iconBtn('plus', '매뉴얼 대분류 추가', () => editCategory({ scope: 'manual' }))),
-      catsOf('manual').map((c) => [catNav(c, 'lv1'), catsOf('manual', c.id).map((s) => catNav(s, 'lv2'))]),
-      nav('personal', 'personal', '개인 메모'),
-      nav('fav', 'star', '즐겨찾기'),
-      el('div', { class: 'm-side-head' }, '내 카테고리', iconBtn('plus', '카테고리 추가', () => editCategory({ scope: 'custom' }))),
-      mine.map((c) => catNav(c, '', 'folder')),
-      mine.length ? null : el('p', { class: 'm-side-empty' }, '+ 를 눌러 만들어 보세요'),
-      notes.some((n) => inMenu(n, 'none')) ? nav('none', 'folder', '미분류') : null,
+      el('div', { class: 'm-side-head' }, '분류', iconBtn('plus', '분류 추가', () => editCategory())),
+      mine.map((c) => nav('cat:' + c.id, 'folder', c.name, '', iconBtn('more', `${c.name} 관리`, (e) => openPop(e.currentTarget, [
+        ['이름 바꾸기', () => editCategory(c)], ['지우기', () => removeCategory(c), 'danger']])))),
+      mine.length && notes.some((n) => inMenu(n, 'none')) ? nav('none', 'folder', '분류 없음') : null,
       el('div', { class: 'm-side-foot' }, el('div', { class: 'm-nav' }, el('button', { type: 'button', class: 'm-nav-go', onclick: openBackup }, icon('backup'), el('span', null, '백업 · 복원')))),
     ].flat(3).filter(Boolean));
     side.scrollTop = top;
@@ -548,18 +523,15 @@
     if (!list.length) {
       return box.replaceChildren(el('div', { class: 'm-empty' }, searching
         ? [el('b', null, '찾는 메모가 없어요'), '다른 단어로 검색해 보세요.']
-        : [el('b', null, '아직 글이 없어요'), '[새 메모]를 눌러 적어 보세요.']));
+        : [el('b', null, '아직 메모가 없어요'), '[새 메모]를 눌러 적어 보세요.']));
     }
-    const showPlace = searching || !['work', 'personal', 'none'].includes(state.menu);
+    const showPlace = searching || state.menu === 'all';
     box.replaceChildren(el('ul', { class: 'm-list' }, list.slice(0, state.limit).map((n) => {
-      const body = snippet(n, words), files = n.files.length + n.links.length;
+      const body = searching ? snippet(n, words) : [], place = showPlace && placeLabel(n);
       return el('li', null, el('button', { type: 'button', class: 'm-item' + (n.id === state.open ? ' on' : ''), 'data-id': n.id, 'aria-current': n.id === state.open ? 'true' : null, onclick: () => openNote(n.id) },
-        el('span', { class: 'm-item-t' }, el('span', null, n.title.trim() ? marked(n.title, words) : '제목 없음'), n.favorite ? icon('star') : null),
+        el('span', { class: 'm-item-t' }, el('span', null, marked(nameOf(n), words))),
         body.some(Boolean) ? el('span', { class: 'm-item-b' }, body) : null,
-        el('span', { class: 'm-item-m' }, el('span', null, fmtShort(n.updated_at)),
-          showPlace ? el('span', { class: 'm-where' }, placeLabel(n)) : null,
-          files ? [icon('clip'), files] : null,
-          n.tags.length ? el('span', { class: 'm-tag-s' }, n.tags.map((t) => '#' + t).join(' ')) : null)));
+        el('span', { class: 'm-item-m' }, el('span', null, fmtShort(n.updated_at)), place ? el('span', { class: 'm-where' }, place) : null)));
     })), list.length > state.limit ? el('button', { type: 'button', class: 'm-more', onclick: () => { state.limit += PAGE; renderList(); } }, `더 보기 (${list.length - state.limit}개)`) : '');
     box.scrollTop = top;
   }
@@ -585,7 +557,7 @@
     const url = '#' + id;
     if (phone.matches && wasList) history.pushState({ memo: 1 }, '', url); else history.replaceState(history.state, '', url);   // 휴대폰 뒤로 가기 = 목록
     renderAll(); renderDetail();
-    if (focus) $('.m-in-title').focus();
+    if (focus) $('.m-text').focus();
   }
   function closeDetail() {
     leave();
@@ -596,16 +568,15 @@
   }
   function newNote() {
     const m = state.menu, c = m.startsWith('cat:') ? state.cats.get(m.slice(4)) : null;
-    const kind = c ? c.scope : m === 'none' ? 'custom' : ['work', 'personal', 'manual'].includes(m) ? m : 'work';
     if (state.q) setMenu(m);
     leave();
     const now = new Date().toISOString();
-    const n = applyRow({ id: uuid(), kind, category_id: c ? c.id : null, favorite: false, version: 1, created_at: now, updated_at: now, text_at: now, title: '', body: '', steps: kind === 'manual' ? [''] : [], tags: [], links: [], files: [] });
+    const n = applyRow({ id: uuid(), kind: 'custom', category_id: c ? c.id : null, favorite: false, version: 1, created_at: now, updated_at: now, text_at: now, title: '', body: '', steps: [], tags: [], links: [], files: [] });
     n.isNew = true;
     openNote(n.id, true);
   }
   async function deleteNote(n) {
-    if (!(await confirmBox('메모 지우기', `'${n.title.trim() || '제목 없음'}'을(를) 지울까요? ${n.files.length ? `첨부 ${n.files.length}개와 ` : ''}수정 이력도 함께 지워지고 되돌릴 수 없어요.`, '지우기'))) return;
+    if (!(await confirmBox('메모 지우기', `'${nameOf(n).slice(0, 60)}'을(를) 지울까요? 되돌릴 수 없어요.`, '지우기'))) return;
     n.gone = true;
     clearTimeout(n.timer); clearTimeout(n.retry);
     if (n.saving) await n.saving;
@@ -622,221 +593,48 @@
   }
 
   /* ---------------- 내용 그리기 ---------------- */
-  const canGrow = window.CSS && CSS.supports('field-sizing', 'content');
-  function grow(ta) {
-    if (canGrow || !ta.isConnected) return;
-    const box = $('.m-d-scroll'), top = box ? box.scrollTop : 0;
-    ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px';
-    if (box) box.scrollTop = top;
-  }
   function showStatus(n) {
     if (state.open !== n.id) return;
     const s = $('.m-status'); if (!s) return;
     const text = n.err ? (isAuthError(n.err) ? '저장 안 됨 · 로그인이 끊겼어요' : (n.err.status >= 400 && n.err.status < 500 ? '저장 안 됨' : '저장 안 됨 · 다시 시도하는 중'))
-      : n.isNew && isBlank(n) ? '적으면 자동으로 저장돼요' : n.saving || n.dirty.size ? '저장 중…' : '저장됨';
+      : n.isNew && isBlank(n) ? '' : n.saving || n.dirty.size ? '저장 중…' : `저장됨 ${fmtShort(n.updated_at)}`;
     if (s.textContent !== text) s.textContent = text;
     s.classList.toggle('err', !!n.err);
-    $('.m-dates').textContent = `작성 ${fmtFull(n.created_at)} · 최종 수정 ${fmtFull(n.updated_at)}`;
-    $('.m-hist-btn').disabled = !!n.isNew;
   }
-  /** 다른 기기 내용이 들어왔을 때: 쓰던 칸·커서를 지키며 다시 그림 */
+  /** 다른 기기 내용이 들어왔을 때: 쓰던 자리·커서를 지키며 다시 그림 */
   function refreshDetail() {
     if (!state.notes.has(state.open)) return;
-    const a = document.activeElement, key = a && a.dataset ? a.dataset.f : '';
-    const sel = key && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
-    const top = $('.m-d-scroll') ? $('.m-d-scroll').scrollTop : 0;
+    const a = $('.m-text'), on = a && document.activeElement === a;
+    const top = a ? a.scrollTop : 0, sel = a ? [a.selectionStart, a.selectionEnd] : [0, 0];
     renderDetail();
-    $('.m-d-scroll').scrollTop = top;
-    const b = key && $(`[data-f="${key}"]`);
-    if (b) { b.focus({ preventScroll: true }); if (sel && b.setSelectionRange) b.setSelectionRange(...sel); }
+    const b = $('.m-text');
+    if (on) { b.focus({ preventScroll: true }); b.setSelectionRange(...sel); }
+    b.scrollTop = top;
+  }
+  /** [저장]·Ctrl+S — 기다리지 않고 바로 저장 */
+  async function saveNow(n) {
+    if (n.isNew && isBlank(n)) return toast('적은 글이 없어요');
+    n.failed = 0;
+    await save(n);
+    if (n.err) toast('저장하지 못했어요. ' + errText(n.err), true); else toast('저장했어요');
   }
   function placeSelect(n) {
-    const now = n.kind + (n.category_id ? ':' + n.category_id : '');
-    const opt = (v, t) => el('option', { value: v, selected: v === now }, t);
-    const mine = catsOf('custom');
-    return el('select', { class: 'm-place', 'aria-label': '분류', 'data-f': 'place', onchange: (e) => {
-      const [kind, id] = e.target.value.split(':');
-      n.kind = kind; n.category_id = id || null;
-      if (kind === 'manual' && !n.steps.length) n.steps = [''];
-      touch(n, 'place'); refreshDetail();
-    } }, opt('work', '업무 메모'), opt('personal', '개인 메모'),
-      el('optgroup', { label: '업무 매뉴얼' }, opt('manual', '업무 매뉴얼 (분류 없음)'),
-        catsOf('manual').map((c) => [opt('manual:' + c.id, c.name), catsOf('manual', c.id).map((s) => opt('manual:' + s.id, `${c.name} › ${s.name}`))]).flat(2)),
-      mine.length || n.kind === 'custom' ? el('optgroup', { label: '내 카테고리' }, n.kind === 'custom' && !n.category_id ? opt('custom', '미분류') : null, mine.map((c) => opt('custom:' + c.id, c.name))) : null);
+    const mine = cats(), now = catOf(n) ? n.category_id : '';
+    if (!mine.length) return null;
+    return el('select', { class: 'm-place', 'aria-label': '분류', onchange: (e) => { n.kind = 'custom'; n.category_id = e.target.value || null; touch(n, 'place'); } },
+      el('option', { value: '', selected: !now }, '분류 없음'), mine.map((c) => el('option', { value: c.id, selected: c.id === now }, c.name)));
   }
   function renderDetail() {
     const box = $('#m-detail'), n = state.notes.get(state.open);
     if (!n) return box.replaceChildren(el('div', { class: 'm-empty' }, el('b', null, '메모를 골라 주세요'), '왼쪽 목록에서 고르거나 [새 메모]를 누르세요.'));
-
-    const body = el('textarea', { class: 'm-in-body', 'data-f': 'body', maxlength: 200000, 'aria-label': '본문', placeholder: n.kind === 'manual' ? '이 업무의 개요, 주의할 점' : '내용을 적어 주세요', value: n.body,
-      oninput: (e) => { n.body = e.target.value; grow(e.target); touch(n, 'body'); renderBodyLinks(n); } });
-    const star = iconBtn('star', '즐겨찾기', () => { n.favorite = !n.favorite; star.classList.toggle('on', n.favorite); star.setAttribute('aria-pressed', n.favorite); touch(n, 'favorite'); }, 'icon-btn' + (n.favorite ? ' on' : ''));
-    star.setAttribute('aria-pressed', n.favorite);
-
-    const scroll = el('div', { class: 'm-d-scroll' + (n.kind === 'manual' ? ' is-manual' : '') },
-      placeSelect(n),
-      el('input', { class: 'm-in-title', type: 'text', 'data-f': 'title', maxlength: 200, placeholder: '제목', 'aria-label': '제목', autocomplete: 'off', value: n.title,
-        oninput: (e) => { n.title = e.target.value; touch(n, 'title'); },
-        onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); body.focus(); } } }),
-      el('p', { class: 'm-dates' }),
-      el('div', { class: 'm-tags' }),
-      body,
-      n.kind === 'manual' || n.steps.some((s) => s.trim()) ? el('section', { class: 'm-sec', 'aria-label': '업무 처리 절차' },
-        el('h3', { class: 'm-sec-h' }, '업무 처리 절차'), el('ol', { class: 'm-steps' }),
-        el('button', { type: 'button', class: 'btn btn-ghost m-btn-s m-step-add', onclick: () => { n.steps.push(''); drawSteps(n, n.steps.length - 1); } }, icon('plus'), '단계 추가')) : null,
-      el('section', { class: 'm-sec m-attach', 'aria-label': '첨부' }));
-    scroll.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); scroll.classList.add('drop'); } });
-    scroll.addEventListener('dragleave', (e) => { if (!scroll.contains(e.relatedTarget)) scroll.classList.remove('drop'); });
-    scroll.addEventListener('drop', (e) => { scroll.classList.remove('drop'); if (e.dataTransfer.files.length) { e.preventDefault(); addFiles(n, e.dataTransfer.files); } });
-    scroll.addEventListener('paste', (e) => {                 // 화면 캡처 붙여넣기 (글자가 함께 있으면 글자로)
-      const d = e.clipboardData;
-      if (d && d.files.length && !d.getData('text/plain')) { e.preventDefault(); addFiles(n, d.files, true); }
-    });
-
     box.replaceChildren(
       el('div', { class: 'm-d-head' },
         el('button', { type: 'button', class: 'm-d-back', onclick: () => { if (history.state && history.state.memo) history.back(); else closeDetail(); } }, icon('back'), '목록'),
-        el('span', { class: 'm-status', role: 'status' }), star,
-        iconBtn('clock', '수정 이력', () => openHistory(n), 'icon-btn m-hist-btn'),
-        iconBtn('trash', '지우기', () => deleteNote(n), 'icon-btn del')),
-      scroll);
-    drawTags(n); drawSteps(n); drawAttach(n); showStatus(n);
-    grow(body);
-  }
-
-  function drawTags(n, focus) {
-    const box = $('.m-tags'); if (!box) return;
-    const add = (input) => {
-      const t = input.value.replace(/[#,]/g, ' ').trim().replace(/\s+/g, ' ').slice(0, 20);
-      input.value = '';
-      if (!t || n.tags.includes(t)) return false;
-      if (n.tags.length >= 20) { toast('태그는 20개까지 넣을 수 있어요', true); return false; }
-      n.tags = n.tags.concat(t); touch(n, 'tags');
-      return true;
-    };
-    const known = [...new Set([...state.notes.values()].flatMap((x) => x.tags))].filter((t) => !n.tags.includes(t)).sort();
-    const input = el('input', { class: 'm-tag-in', type: 'text', 'data-f': 'tag', maxlength: 21, placeholder: '# 태그 추가', 'aria-label': '태그 추가', autocomplete: 'off', list: 'm-tag-list', enterkeyhint: 'done',
-      onkeydown: (e) => {
-        if (e.isComposing) return;
-        if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); if (add(e.target)) drawTags(n, true); }
-        else if (e.key === 'Backspace' && !e.target.value && n.tags.length) { n.tags = n.tags.slice(0, -1); touch(n, 'tags'); drawTags(n, true); }
-      },
-      onblur: (e) => { if (e.target.isConnected && add(e.target)) drawTags(n); } });
-    box.replaceChildren(...n.tags.map((t) => el('span', { class: 'm-tag' },
-      el('button', { type: 'button', title: '이 태그로 검색', onclick: () => searchFor('#' + t.replace(/\s+/g, '')) }, '#' + t),
-      el('button', { type: 'button', 'aria-label': `${t} 태그 빼기`, onclick: () => { n.tags = n.tags.filter((x) => x !== t); touch(n, 'tags'); drawTags(n); } }, icon('x')))),
-      input, el('datalist', { id: 'm-tag-list' }, known.map((t) => el('option', { value: t }))));
-    if (focus) input.focus();
-  }
-
-  function drawSteps(n, focus) {
-    const box = $('.m-steps'); if (!box) return;
-    const move = (i, d) => { const s = n.steps; [s[i], s[i + d]] = [s[i + d], s[i]]; touch(n, 'steps'); drawSteps(n, i + d); };
-    box.replaceChildren(...n.steps.map((s, i) => el('li', { class: 'm-step' },
-      el('span', { class: 'm-step-n', 'aria-hidden': 'true' }, i + 1),
-      el('textarea', { rows: 1, 'data-f': 'step' + i, 'aria-label': `${i + 1}단계`, placeholder: `${i + 1}단계에 할 일`, value: s, oninput: (e) => { n.steps[i] = e.target.value; grow(e.target); touch(n, 'steps'); } }),
-      el('span', { class: 'm-step-b' },
-        Object.assign(iconBtn('up', `${i + 1}단계 위로`, () => move(i, -1)), { disabled: i === 0 }),
-        Object.assign(iconBtn('down', `${i + 1}단계 아래로`, () => move(i, 1)), { disabled: i === n.steps.length - 1 }),
-        iconBtn('x', `${i + 1}단계 지우기`, async () => {
-          if (n.steps[i].trim() && !(await confirmBox(`${i + 1}단계 지우기`, '이 단계를 지울까요?', '지우기'))) return;
-          n.steps.splice(i, 1); touch(n, 'steps'); drawSteps(n);
-        })))));
-    box.querySelectorAll('textarea').forEach(grow);
-    if (focus != null) { const t = $(`[data-f="step${focus}"]`); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
-  }
-
-  /* ---------------- 첨부 (이미지·파일·링크) ---------------- */
-  const isImage = (f) => /^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(f.type || '');
-  const bodyUrls = (n) => [...new Set((([n.body, ...n.steps].join('\n')).match(/https?:\/\/[^\s<>"'`]+/gi) || []).map((u) => normalizeUrl(u.replace(/[).,;:!?\]}]+$/, ''))).filter(Boolean))].slice(0, 30);
-  const outLink = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', title: url }, text);
-  async function signUrls(paths) {
-    const old = Date.now() - (URL_SEC - 600) * 1000;
-    const need = paths.filter((p) => !state.urls.has(p) || state.urls.get(p).at < old);
-    if (need.length) for (const r of fail(await state.sb.storage.from(BUCKET).createSignedUrls(need, URL_SEC))) if (r.signedUrl) state.urls.set(r.path, { url: r.signedUrl, at: Date.now() });
-  }
-  function drawAttach(n) {
-    const box = $('.m-attach'); if (!box || state.open !== n.id) return;
-    const picker = el('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => { addFiles(n, e.target.files); e.target.value = ''; } });
-    const links = {};                                         // 경로 → <a>
-    const fileLink = (f, ...kids) => (links[f.path] = el('a', { target: '_blank', rel: 'noopener noreferrer', title: f.name, onclick: (e) => {
-      const u = state.urls.get(f.path);
-      if (!e.currentTarget.href || !u || Date.now() - u.at > (URL_SEC - 60) * 1000) { e.preventDefault(); drawAttach(n); toast('파일을 다시 준비했어요. 한 번 더 눌러 주세요'); }
-    } }, kids));
-    const imgs = n.files.filter(isImage), rest = n.files.filter((f) => !isImage(f));
-    box.replaceChildren(
-      el('div', { class: 'm-sec-h' }, el('span', null, '첨부'), el('span', { class: 'm-sec-btns' }, picker,
-        el('button', { type: 'button', class: 'btn btn-ghost m-btn-s', onclick: () => picker.click() }, icon('clip'), '이미지·파일'),
-        el('button', { type: 'button', class: 'btn btn-ghost m-btn-s', onclick: () => addLink(n) }, icon('link'), '링크'))),
-      imgs.length ? el('div', { class: 'm-imgs' }, imgs.map((f) => el('div', { class: 'm-img' }, fileLink(f, el('img', { alt: f.name, loading: 'lazy' })), iconBtn('x', `${f.name} 지우기`, () => removeFile(n, f), 'm-img-x')))) : '',
-      el('ul', { class: 'm-files' },
-        rest.map((f) => el('li', { class: 'm-file' }, icon('clip'), fileLink(f, f.name), el('small', null, fmtSize(f.size)), iconBtn('x', `${f.name} 지우기`, () => removeFile(n, f)))),
-        n.links.map((l) => el('li', { class: 'm-file' }, icon('link'), normalizeUrl(l.url) ? outLink(normalizeUrl(l.url), l.label || l.url) : el('span', null, l.label),
-          iconBtn('x', '링크 빼기', () => { n.removed.add(l.url); n.links = n.links.filter((x) => x !== l); touch(n, 'links'); drawAttach(n); })))),
-      el('ul', { class: 'm-files m-body-links' }),
-      n.up ? el('p', { class: 'm-up', role: 'status' }, `파일 ${n.up}개 올리는 중…`) : '',
-      n.files.length || n.links.length || n.up ? '' : el('p', { class: 'm-hint' }, '파일을 끌어 놓거나, 화면 캡처를 붙여넣어도 돼요. (파일당 50MB까지)'));
-    renderBodyLinks(n);
-    if (n.files.length) signUrls(n.files.map((f) => f.path)).then(() => {
-      for (const f of n.files) {
-        const a = links[f.path], u = state.urls.get(f.path);
-        if (!a || !u) continue;
-        a.href = isImage(f) ? u.url : u.url + '&download=' + encodeURIComponent(f.name);
-        const img = $('img', a); if (img) img.src = u.url;
-      }
-    }).catch(() => {});
-  }
-  /** 본문에 적은 주소는 누를 수 있게 아래에 보여 줌 */
-  function renderBodyLinks(n) {
-    const box = $('.m-body-links'); if (!box) return;
-    const have = new Set(n.links.map((l) => l.url)), urls = bodyUrls(n).filter((u) => !have.has(u));
-    if (box.dataset.k === urls.join(' ')) return;
-    box.dataset.k = urls.join(' ');
-    box.style.marginTop = urls.length ? '6px' : '';
-    box.replaceChildren(...urls.map((u) => el('li', { class: 'm-file' }, icon('link'), outLink(u, u), el('small', { style: 'padding-right:8px' }, '본문 속 주소'))));
-  }
-  async function addFiles(n, list, pasted) {
-    const files = [...list];
-    for (const f of files.filter((x) => x.size > MAX_FILE)) toast(`'${f.name}'은(는) 50MB가 넘어 넣을 수 없어요`, true);
-    const ok = files.filter((f) => f.size <= MAX_FILE);
-    if (!ok.length) return;
-    n.up += ok.length; drawAttach(n);
-    for (const f of ok) {
-      const d = new Date();
-      const ext = (f.name.match(/\.([a-z0-9]{1,8})$/i) || ['', ''])[1].toLowerCase();
-      const name = pasted ? `붙여넣은 이미지 ${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext || 'png'}` : f.name.normalize('NFC').slice(0, 200);
-      const path = `${state.uid}/${n.id}/${uuid()}${ext ? '.' + ext : ''}`;
-      try {
-        fail(await state.sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || 'application/octet-stream' }));
-        if (n.gone) { state.sb.storage.from(BUCKET).remove([path]); return; }
-        n.files = n.files.concat({ path, name, size: f.size, type: f.type || '' });
-        touch(n, 'files');
-      } catch (e) { toast(`'${name}'을(를) 올리지 못했어요. ${errText(e)}`, true); }
-      n.up -= 1; drawAttach(n);
-    }
-  }
-  async function removeFile(n, f) {
-    if (!(await confirmBox('첨부 지우기', `'${f.name}'을(를) 지울까요? 되돌릴 수 없어요.`, '지우기'))) return;
-    n.removed.add(f.path);
-    n.files = n.files.filter((x) => x.path !== f.path);
-    touch(n, 'files'); drawAttach(n);
-    await save(n);
-    if (n.err) return;                                        // 메모에서 빠진 것이 저장된 뒤에만 원본을 지움
-    try { fail(await state.sb.storage.from(BUCKET).remove([f.path])); } catch (e) { toast('첨부 원본을 지우지 못했어요', true); }
-  }
-  async function addLink(n) {
-    const url = el('input', { type: 'url', inputmode: 'url', placeholder: 'https://', autocomplete: 'off' });
-    const label = el('input', { type: 'text', maxlength: 60, placeholder: '예: 점검 기준 문서', autocomplete: 'off' });
-    const link = await dialog({ title: '링크 추가', sm: true,
-      body: el('div', { class: 'form' }, el('label', { class: 'field' }, el('span', null, '주소'), url), el('label', { class: 'field' }, el('span', null, '이름 (선택)'), label)),
-      actions: [{ label: '취소', value: null }, { label: '추가', cls: 'btn-primary', run: async (error) => {
-        const u = normalizeUrl(url.value);
-        if (!u) return void error('주소를 확인해 주세요. 예) https://example.com');
-        return { label: label.value.trim(), url: u };
-      } }] });
-    if (!link || n.links.some((l) => l.url === link.url)) return;
-    n.removed.delete(link.url);
-    n.links = n.links.concat(link); touch(n, 'links'); drawAttach(n);
+        placeSelect(n), el('span', { class: 'm-status', role: 'status' }),
+        el('button', { type: 'button', class: 'btn btn-primary m-save', title: 'Ctrl+S', onclick: () => saveNow(n) }, '저장'),
+        iconBtn('more', '더 보기', (e) => openPop(e.currentTarget, [['지난 글 보기', () => openHistory(n)], ['지우기', () => deleteNote(n), 'danger']]), 'icon-btn')),
+      el('textarea', { class: 'm-text', maxlength: 200000, 'aria-label': '메모', placeholder: '여기에 적어 주세요', value: textOf(n), oninput: (e) => setText(n, e.target.value) }));
+    showStatus(n);
   }
 
   /* ---------------- 수정 이력 ---------------- */
@@ -844,14 +642,12 @@
     await save(n);
     let rows;
     try { rows = fail(await state.sb.from('memo_history').select(HIST_COLS).eq('note_id', n.id).order('saved_at', { ascending: false }).limit(200)); }
-    catch (e) { return toast('이력을 불러오지 못했어요. ' + errText(e), true); }
-    await dialog({ title: '수정 이력', body: (close) => el('div', null,
-      el('p', null, rows.length ? '고치기 전 글이에요. 되돌려도 지금 글은 이력에 남아요.' : '아직 이력이 없어요. 글을 쓴 지 10분이 지난 뒤 다시 고치면, 고치기 전 글이 여기에 남아요.'),
+    catch (e) { return toast('지난 글을 불러오지 못했어요. ' + errText(e), true); }
+    await dialog({ title: '지난 글 보기', body: (close) => el('div', null,
+      el('p', null, rows.length ? '고치기 전 글이에요. 되돌려도 지금 글은 여기에 남아요.' : '아직 지난 글이 없어요. 글을 쓴 지 10분이 지난 뒤 다시 고치면, 고치기 전 글이 여기에 남아요.'),
       el('ul', { class: 'm-hist' }, rows.map((r) => el('li', null, el('details', null,
-        el('summary', null, fmtFull(r.saved_at), el('small', null, r.title.trim() || '제목 없음')),
-        el('div', { class: 'm-old' }, el('h4', null, r.title.trim() || '제목 없음'),
-          el('div', { class: 'm-old-b' }, r.body, arr(r.steps).length ? el('ol', null, arr(r.steps).map((s) => el('li', null, s))) : null),
-          arr(r.tags).length ? el('p', null, r.tags.map((t) => '#' + t).join(' ')) : null,
+        el('summary', null, fmtFull(r.saved_at), el('small', null, nameOf(r))),
+        el('div', { class: 'm-old' }, el('div', { class: 'm-old-b' }, textOf(r)),
           el('div', { class: 'btn-row' }, el('button', { type: 'button', class: 'btn btn-primary m-btn-s', onclick: async (e) => {
             e.currentTarget.disabled = true;
             if (await revert(n, r)) close(true);
@@ -885,7 +681,7 @@
         catch (e) { toast(e.plain || '메모 백업 파일이 아니에요', true); }
       });
       return el('div', null,
-        el('p', null, '메모·매뉴얼, 분류, 수정 이력을 파일 하나로 저장해요. 첨부 이미지·파일의 원본은 들어가지 않아요.'),
+        el('p', null, '메모와 분류, 지난 글을 파일 하나로 저장해요.'),
         el('div', { class: 'btn-row' }, down), el('hr'),
         el('p', null, '저장해 둔 백업 파일로 메모를 되살려요. 지금 있는 메모가 지워지는 일은 없어요.'),
         el('div', { class: 'btn-row' }, picker, el('button', { type: 'button', class: 'btn btn-ghost', onclick: () => picker.click() }, '백업 파일로 복원')));
@@ -927,7 +723,7 @@
     const done = await dialog({ title: '백업 파일로 복원',
       body: form = el('div', null, el('p', null, `${fmtFull(data.at)}에 저장한 백업 · 메모 ${data.notes.length}개`),
         radio('missing', '지워진 메모만 되살리기', '지금 있는 메모는 그대로 둬요', true),
-        radio('all', '백업 때 내용으로 모두 되돌리기', "같은 메모는 백업 내용으로 바뀌고, 지금 글은 '수정 이력'에 남아요. 백업 뒤에 쓴 새 메모는 그대로예요")),
+        radio('all', '백업 때 내용으로 모두 되돌리기', "같은 메모는 백업 내용으로 바뀌고, 지금 글은 '지난 글 보기'에 남아요. 백업 뒤에 쓴 새 메모는 그대로예요")),
       actions: [{ label: '취소', value: null }, { label: '복원', cls: 'btn-primary', run: () => runRestore(data, $('input:checked', form).value) }] });
     if (done) toast(`되살린 메모 ${done.added}개` + (done.changed ? ` · 되돌린 메모 ${done.changed}개` : '') + (done.lost ? ` · 원본이 없는 첨부 ${done.lost}개는 뺐어요` : ''));
   }
@@ -938,7 +734,7 @@
     for (const c of data.cats.slice().sort((a, b) => (a.parent_id ? 1 : 0) - (b.parent_id ? 1 : 0))) {
       const parent = c.parent_id ? map.get(c.parent_id) || null : null;
       if (c.parent_id && !parent) continue;
-      const have = state.cats.get(c.id) || catsOf(c.scope, parent).find((x) => x.name === c.name);
+      const have = state.cats.get(c.id) || [...state.cats.values()].find((x) => x.scope === c.scope && (x.parent_id || null) === parent && x.name === c.name);
       if (have) { map.set(c.id, have.id); continue; }
       const row = fail(await state.sb.from('memo_categories').insert(Object.assign({}, c, { parent_id: parent })).select(CAT_COLS).single());
       state.cats.set(row.id, row); map.set(c.id, row.id);
@@ -974,7 +770,6 @@
   }
 
   /* ---------------- 화면 연결 ---------------- */
-  function searchFor(q) { $('#m-q').value = q; onSearch(); if (phone.matches && $('#m-app').dataset.view === 'detail') $('.m-d-back').click(); }
   function onSearch() {
     state.q = $('#m-q').value.trim(); state.limit = PAGE;
     $('#m-q-clear').hidden = !$('#m-q').value;
@@ -995,7 +790,14 @@
     $('#m-menu-btn').addEventListener('click', () => toggleSide(true));
     $('#m-shade').addEventListener('click', () => toggleSide(false));
     $('#m-retry').addEventListener('click', () => location.reload());
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePop(); toggleSide(false); } });
+    document.addEventListener('keydown', (e) => { 
+      if (e.key === 'Escape') { closePop(); toggleSide(false); }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyS' && state.ready) {
+        e.preventDefault();
+        const n = state.notes.get(state.open);
+        if (n && !$('.modal')) saveNow(n);
+      }
+    });
     document.addEventListener('pointerdown', (e) => { if (popEl && !popEl.contains(e.target)) closePop(); }, true);
     window.addEventListener('popstate', () => { if (state.ready && phone.matches && $('#m-app').dataset.view === 'detail') closeDetail(); });
 
@@ -1036,7 +838,7 @@
 
     let menu = '';
     try { menu = sessionStorage.getItem(SS_MENU) || ''; } catch (e) {}
-    if (['all', 'work', 'manual', 'personal', 'fav'].includes(menu) || (menu.startsWith('cat:') && state.cats.has(menu.slice(4)))) state.menu = menu;
+    if (menu === 'all' || (menu.startsWith('cat:') && state.cats.has(menu.slice(4)))) state.menu = menu;
     show('app');
     renderAll(); renderDetail();
     const id = location.hash.slice(1);
